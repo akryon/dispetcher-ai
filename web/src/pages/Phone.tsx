@@ -198,13 +198,13 @@ export default function Phone() {
 
 const TXT = {
   uz: {
-    demo: 'Dispetcher AI · demo', service: 'Favqulodda xizmat', tap: 'Qo‘ng‘iroq uchun bosing', callBtn: '112 ga qo‘ng‘iroq', textMode: 'matn rejimi', rejected: 'Liniya band yoki juda ko‘p qo‘ng‘iroq. Bir daqiqadan keyin qayta urinib ko‘ring.', hint: 'Favqulodda vaziyatda tugmani bosing va nima bo‘lganini ayting', locating: 'Joylashuv aniqlanmoqda…', connecting: 'Ulanmoqda…', micAsk: 'Mikrofonga ruxsat bering…',
+    demo: 'Dispetcher AI', service: 'Favqulodda xizmat', tap: 'Qo‘ng‘iroq uchun bosing', callBtn: '112 ga qo‘ng‘iroq', textMode: 'matn rejimi', rejected: 'Liniya band yoki juda ko‘p qo‘ng‘iroq. Bir daqiqadan keyin qayta urinib ko‘ring.', hint: 'Favqulodda vaziyatda tugmani bosing va nima bo‘lganini ayting', locating: 'Joylashuv aniqlanmoqda…', connecting: 'Ulanmoqda…', micAsk: 'Mikrofonga ruxsat bering…',
     noMic: 'Mikrofonga ruxsat berilmadi', onLine: 'Liniyada', talking: 'Gapirmoqda…', textToggle: 'Matnni ko‘rsatish', ended: 'Qo‘ng‘iroq tugadi', gpsOk: 'Joylashuv yuborildi', gpsNo: 'Joylashuv yo‘q',
     listening: 'tinglanmoqda', typeHere: 'Nima bo‘ldi? (matn rejimi)', hangup: 'Tugatish', again: 'Yana qo‘ng‘iroq qilish',
     privacy: 'Bu hakaton uchun demo-sahifa. Haqiqiy favqulodda holatda 112 raqamiga qo‘ng‘iroq qiling.',
   },
   ru: {
-    demo: 'Dispetcher AI · демо', service: 'Экстренная служба', tap: 'Нажмите, чтобы позвонить', callBtn: 'Позвонить 112', textMode: 'текстовый режим', rejected: 'Линия перегружена или слишком много звонков подряд. Попробуйте через минуту.', hint: 'В экстренной ситуации нажмите кнопку и расскажите, что случилось', locating: 'Определяем местоположение…', connecting: 'Соединение…', micAsk: 'Разрешите доступ к микрофону…',
+    demo: 'Dispetcher AI', service: 'Экстренная служба', tap: 'Нажмите, чтобы позвонить', callBtn: 'Позвонить 112', textMode: 'текстовый режим', rejected: 'Линия перегружена или слишком много звонков подряд. Попробуйте через минуту.', hint: 'В экстренной ситуации нажмите кнопку и расскажите, что случилось', locating: 'Определяем местоположение…', connecting: 'Соединение…', micAsk: 'Разрешите доступ к микрофону…',
     noMic: 'Нет доступа к микрофону', onLine: 'На линии', talking: 'Говорит…', textToggle: 'Показать текст', ended: 'Звонок завершён', gpsOk: 'Местоположение передано', gpsNo: 'Без местоположения',
     listening: 'слушаем', typeHere: 'Что случилось? (текстовый режим)', hangup: 'Завершить', again: 'Позвонить ещё раз',
     privacy: 'Это демо-страница для хакатона. В реальной экстренной ситуации звоните 112.',
