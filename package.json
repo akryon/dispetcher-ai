@@ -1,0 +1,9 @@
+{
+  "name": "dispetcher-ai",
+  "private": true,
+  "scripts": {
+    "build": "npm --prefix web ci && npm --prefix web run build && npm --prefix server ci --omit=dev",
+    "start": "npm --prefix server start"
+  },
+  "engines": { "node": ">=20" }
+}

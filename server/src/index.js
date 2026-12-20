@@ -1,0 +1,109 @@
+import 'dotenv/config';
+import express from 'express';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import * as store from './store.js';
+import { SCRIPTS, playScript, seedBackground } from './demo.js';
+import { aiEnabled } from './extract.js';
+import { createSttSession, sttEnabled } from './stt.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const app = express();
+app.disable('x-powered-by');
+app.use(express.json({ limit: '100kb' }));
+
+// Базовые заголовки безопасности
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Permissions-Policy', 'microphone=(self), geolocation=(self), camera=()');
+  next();
+});
+
+app.get('/api/health', (req, res) => res.json({ ok: true, ai: aiEnabled(), stt: sttEnabled() }));
+app.get('/api/scripts', (req, res) => res.json(SCRIPTS.map(({ id, label, lang }) => ({ id, label, lang }))));
+app.get('/api/audit/verify', (req, res) => res.json(store.verifyAudit()));
+
+const dist = path.resolve(__dirname, '../../web/dist');
+app.use(express.static(dist));
+app.get(/^\/(?!api|ws).*/, (req, res) => res.sendFile(path.join(dist, 'index.html')));
+
+const server = http.createServer(app);
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 512 * 1024 });
+
+// Роли: operator / supervisor видят всё состояние; phone видит только свой звонок.
+// Для демо роль задаётся при подключении; в пилоте здесь вход через учётные записи МВД.
+wss.on('connection', (ws, req) => {
+  const url = new URL(req.url, 'http://x');
+  const role = ['operator', 'supervisor', 'phone'].includes(url.searchParams.get('role')) ? url.searchParams.get('role') : 'phone';
+  let myCallId = null;
+  let stt = null;
+  const send = (msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
+
+  let unsub = () => {};
+  if (role !== 'phone') {
+    send({ type: 'snapshot', data: store.snapshot(), ai: aiEnabled(), stt: sttEnabled() });
+    unsub = store.subscribe((snap) => send({ type: 'snapshot', data: snap, ai: aiEnabled(), stt: sttEnabled() }));
+  } else {
+    unsub = store.subscribe(() => {
+      const c = myCallId && store.byId(myCallId);
+      if (c) send({ type: 'call', data: { id: c.id, status: c.status, transcript: c.transcript } });
+    });
+  }
+
+  ws.on('message', (raw, isBinary) => {
+    if (isBinary) { stt?.sendAudio(raw); return; }
+    let m; try { m = JSON.parse(raw.toString()); } catch { return; }
+    const operatorOnly = role === 'operator' || role === 'supervisor';
+    switch (m.type) {
+      // ---- телефон ----
+      case 'call.start': {
+        if (role !== 'phone' || myCallId) return;
+        const gps = valid(m.gps) ? { lat: +m.gps.lat, lng: +m.gps.lng, accuracy: m.gps.accuracy } : null;
+        const call = store.createCall({ source: 'web-phone', lang: m.lang === 'ru' ? 'ru' : 'uz', gps, label: 'Звонок с телефона' });
+        myCallId = call.id;
+        send({ type: 'call', data: { id: call.id, status: call.status, transcript: call.transcript } });
+        if (sttEnabled()) {
+          stt = createSttSession({
+            lang: call.lang,
+            onFinal: (text) => store.addLine(call.id, 'caller', text),
+            onPartial: (text) => send({ type: 'partial', text }),
+            onError: (e) => send({ type: 'error', message: e }),
+          });
+        }
+        return;
+      }
+      case 'call.text': if (myCallId) store.addLine(myCallId, 'caller', String(m.text).slice(0, 1000)); return;
+      case 'call.end': if (myCallId) { stt?.close(); store.endCall(myCallId, 'caller'); myCallId = null; } return;
+      // ---- оператор / начальник смены ----
+      case 'call.answer': if (operatorOnly) store.answerCall(m.id); return;
+      case 'operator.say': if (operatorOnly) store.addLine(m.id, 'operator', String(m.text).slice(0, 500)); return;
+      case 'card.edit': if (operatorOnly) store.editCard(m.id, sanitizePatch(m.patch)); return;
+      case 'call.confirm': if (operatorOnly) store.confirmCall(m.id); return;
+      case 'call.merge': if (operatorOnly) store.mergeCall(m.id, m.incidentId); return;
+      case 'call.end.operator': if (operatorOnly) store.endCall(m.id); return;
+      case 'demo.play': if (operatorOnly) playScript(m.id); return;
+      case 'zone.create': if (operatorOnly) store.createZone({ incidentId: m.incidentId, radius: Math.min(+m.radius || 1000, 5000) }); return;
+      case 'zone.close': if (operatorOnly) store.closeZone(m.id); return;
+      case 'settings': if (operatorOnly) store.setSettings({ aiFirstLine: Boolean(m.aiFirstLine) }); return;
+      case 'tdos.simulate': if (operatorOnly) store.simulateTdos(); return;
+    }
+  });
+  ws.on('close', () => { unsub(); stt?.close(); if (myCallId) store.endCall(myCallId, 'caller'); });
+});
+
+function valid(g) { return g && Number.isFinite(+g.lat) && Number.isFinite(+g.lng) && Math.abs(+g.lat) <= 90 && Math.abs(+g.lng) <= 180; }
+const EDITABLE = ['title', 'category', 'priority', 'services', 'summary', 'address_text'];
+function sanitizePatch(p = {}) {
+  const out = {};
+  for (const k of EDITABLE) if (k in p) out[k] = typeof p[k] === 'string' ? p[k].slice(0, 300) : p[k];
+  return out;
+}
+
+seedBackground();
+store.audit('system', 'server.started', { ai: aiEnabled(), stt: sttEnabled() });
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => console.log(`Dispetcher AI: http://localhost:${PORT}  (ИИ: ${aiEnabled() ? 'Claude' : 'правила'}, речь: ${sttEnabled() ? 'ElevenLabs' : 'нет ключа'})`));

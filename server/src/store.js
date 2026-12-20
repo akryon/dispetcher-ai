@@ -1,0 +1,272 @@
+import crypto from 'node:crypto';
+import { extractCard, CATEGORIES } from './extract.js';
+import { geocode, distanceM, districtOf } from './geo.js';
+
+const listeners = new Set();
+export const state = { calls: [], incidents: [], audit: [], security: [], zones: [] };
+let callSeq = 4500;
+let incSeq = 1200;
+
+export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+function emit() { const snap = snapshot(); for (const fn of listeners) fn(snap); }
+export function snapshot() {
+  return {
+    calls: state.calls.slice(-60),
+    incidents: state.incidents.slice(-100),
+    audit: state.audit.slice(-40),
+    security: state.security.slice(-30),
+    zones: state.zones,
+    settings,
+    ts: Date.now(),
+  };
+}
+
+// ---------- Журнал действий с хеш-цепочкой (нельзя незаметно изменить запись) ----------
+export function audit(actor, action, details = {}) {
+  const prev = state.audit.at(-1)?.hash ?? 'GENESIS';
+  const entry = { i: state.audit.length, t: Date.now(), actor, action, details };
+  entry.hash = crypto.createHash('sha256').update(prev + JSON.stringify(entry)).digest('hex');
+  entry.prev = prev;
+  state.audit.push(entry);
+  return entry;
+}
+export function verifyAudit() {
+  let prev = 'GENESIS';
+  for (const e of state.audit) {
+    const { hash, prev: p, ...rest } = e;
+    const h = crypto.createHash('sha256').update(prev + JSON.stringify(rest)).digest('hex');
+    if (h !== hash || p !== prev) return { ok: false, brokenAt: e.i };
+    prev = hash;
+  }
+  return { ok: true, length: state.audit.length };
+}
+
+function security(level, title, details = '') {
+  state.security.push({ id: crypto.randomUUID(), t: Date.now(), level, title, details });
+}
+
+// ---------- Вызовы ----------
+export function createCall({ source = 'demo', phone, lang = 'uz', gps = null, label }) {
+  const call = {
+    id: String(++callSeq),
+    source, phone: phone || randomPhone(), lang, label,
+    status: 'ringing', startedAt: Date.now(), answeredAt: null, endedAt: null,
+    transcript: [], card: null, gps, speechLoc: null, locCheck: null,
+    duplicateOf: null, incidentId: null, flags: [], operatorEdits: {},
+  };
+  // История номера: повторные звонки
+  const prior = state.calls.filter((c) => c.phone === call.phone).length;
+  if (prior) call.flags.push(`Этот номер звонил ещё ${prior} раз(а)`);
+  // Зона происшествия: звонок с координатами внутри активной зоны сначала принимает ИИ
+  const zone = gps && state.zones.find((z) => z.active && distanceM(gps, z.center) <= z.radius);
+  if (zone) { call.zoneId = zone.id; call.flags.push(`Звонок из зоны: ${zone.title}`); }
+  state.calls.push(call);
+  audit('system', 'call.created', { id: call.id, source, phone: mask(call.phone) });
+  // ИИ первой линии: когда операторы заняты или звонок из зоны происшествия
+  if (zone || settings.aiFirstLine) {
+    call.status = 'ai';
+    call.aiTurns = 0;
+    const greet = zone
+      ? (lang === 'ru'
+        ? `112. Мы знаем о происшествии: ${zone.title}. Службы уже едут. Вы звоните об этом или о другом случае?`
+        : `112. Biz ${zone.title} haqida bilamiz, xizmatlar yo‘lda. Siz shu voqea haqida qo‘ng‘iroq qilyapsizmi yoki boshqa voqea haqida?`)
+      : (lang === 'ru'
+        ? '112. Я ИИ-помощник, все операторы заняты. Что случилось и где вы находитесь? Скажите «оператор», чтобы перейти к человеку.'
+        : '112. Men sun’iy intellekt yordamchisiman, operatorlar band. Nima bo‘ldi va qayerdasiz? Operator kerak bo‘lsa «operator» deng.');
+    setTimeout(() => aiSay(call, greet), 600);
+  }
+  emit();
+  return call;
+}
+
+export const settings = { aiFirstLine: false };
+export function setSettings(patch, by = 'supervisor') {
+  Object.assign(settings, patch);
+  audit(by, 'settings.changed', patch);
+  emit();
+}
+
+function aiSay(c, text) {
+  c.transcript.push({ role: 'ai', text, t: Date.now() });
+  emit();
+}
+
+const DANGER = /(pichoq|qurol|qon|nafas olmay|hushidan ket|ichkarida odam|odam qoldi|bola|нож|оружие|кровь|не дышит|без сознания|внутри человек|ребен|operator|оператор)/i;
+
+// Логика ИИ первой линии. ИИ не отправляет службы сам: он собирает данные и передаёт человеку.
+function aiFirstLineTurn(c) {
+  if (c.status !== 'ai' || !c.card) return;
+  const last = c.transcript.filter((l) => l.role === 'caller').at(-1)?.text || '';
+  const ru = c.card.caller_language === 'ru' || c.lang === 'ru';
+  const zone = c.zoneId && state.zones.find((z) => z.id === c.zoneId);
+  c.aiTurns = (c.aiTurns || 0) + 1;
+
+  if (DANGER.test(last) || c.card.priority === 1 && !zone) {
+    aiSay(c, ru ? 'Понял. Соединяю с оператором, не кладите трубку.' : 'Tushundim. Sizni operator bilan bog‘layapman, go‘shakni qo‘ymang.');
+    return handOff(c, 'Сигнал опасности');
+  }
+  if (zone) {
+    const inc = state.incidents.find((i) => i.id === zone.incidentId);
+    const sameEvent = !/(boshqa|другой|другое|не об этом)/i.test(last);
+    if (!sameEvent) {
+      aiSay(c, ru ? 'Соединяю с оператором.' : 'Operator bilan bog‘layapman.');
+      return handOff(c, 'Другое происшествие в зоне');
+    }
+    if (inc && c.aiTurns > 1) inc.updates.push({ t: Date.now(), text: `Звонок №${c.id}: ${last}` });
+    if (c.aiTurns >= 2) {
+      aiSay(c, ru ? 'Спасибо, информация передана службам. Отойдите на безопасное расстояние и освободите дорогу машинам.' : 'Rahmat, ma’lumot xizmatlarga yetkazildi. Xavfsiz masofaga uzoqlashing va mashinalarga yo‘l bo‘shating.');
+      c.status = 'confirmed'; c.incidentId = zone.incidentId; c.endedAt = Date.now();
+      audit('ai-first-line', 'zone.call.handled', { id: c.id, incident: zone.incidentId });
+      return emit();
+    }
+    aiSay(c, ru ? 'Есть ли новая информация: люди внутри, пострадавшие?' : 'Yangi ma’lumot bormi: ichkarida odamlar, jabrlanganlar?');
+    return;
+  }
+  if (c.card.category === 'info') {
+    aiSay(c, ru
+      ? 'Профилактический инспектор принимает в опорном пункте махалли, будни с 9:00 до 18:00. Адрес можно уточнить по номеру 1102. Всего доброго!'
+      : 'Profilaktika inspektori mahalla tayanch punktida ish kunlari 9:00 dan 18:00 gacha qabul qiladi. Batafsil 1102 raqami orqali. Sog‘ bo‘ling!');
+    c.status = 'closed'; c.endedAt = Date.now();
+    audit('ai-first-line', 'info.call.closed', { id: c.id });
+    return emit();
+  }
+  if (c.aiTurns >= 2 || c.card.is_emergency && c.speechLoc) {
+    aiSay(c, ru ? 'Спасибо. Передаю вызов оператору, карточка уже заполнена.' : 'Rahmat. Chaqiruvni operatorga o‘tkazyapman, ma’lumotlar tayyor.');
+    return handOff(c, 'Данные собраны');
+  }
+  aiSay(c, c.card.next_question_caller_lang || (ru ? c.card.next_question_ru : 'Aniq manzilingizni ayting.'));
+}
+
+function handOff(c, reason) {
+  c.status = 'ringing';
+  c.flags.push(`Передан ИИ: ${reason}`);
+  audit('ai-first-line', 'call.handoff', { id: c.id, reason });
+  emit();
+}
+
+export function answerCall(id, by = 'operator') {
+  const c = byId(id); if (!c) return;
+  if (c.status === 'ringing' || c.status === 'ai') { c.status = 'active'; c.answeredAt ??= Date.now(); audit(by, 'call.answered', { id }); emit(); }
+}
+
+export function addLine(id, role, text) {
+  const c = byId(id); if (!c || !text?.trim()) return;
+  c.transcript.push({ role, text: text.trim(), t: Date.now() });
+  emit();
+  if (role === 'caller') scheduleExtract(c);
+}
+
+const timers = new Map();
+function scheduleExtract(c) {
+  clearTimeout(timers.get(c.id));
+  timers.set(c.id, setTimeout(() => runExtract(c), 350));
+}
+
+async function runExtract(c) {
+  const zone = c.zoneId && state.zones.find((z) => z.id === c.zoneId);
+  const card = await extractCard(c.transcript, { zone: zone?.title });
+  c.card = { ...card, ...c.operatorEdits };
+  // Геопривязка: адрес из речи + сверка с геолокацией
+  const callerText = c.transcript.filter((l) => l.role === 'caller').map((l) => l.text).join(' ');
+  c.speechLoc = geocode(`${card.address_text || ''} ${callerText}`);
+  if (c.gps && c.speechLoc) {
+    const d = Math.round(distanceM(c.gps, c.speechLoc));
+    c.locCheck = { distance: d, status: d < 1500 ? 'match' : 'mismatch' };
+  } else c.locCheck = null;
+  c.card.district = districtOf(c.speechLoc || c.gps);
+  if (card.manipulation_attempt && !c.flags.includes('manip')) {
+    c.flags.push('manip');
+    security('high', 'Попытка манипуляции ИИ голосом', `Вызов №${c.id}: звонящий пытался давать команды системе. Команда проигнорирована, решение за оператором.`);
+    audit('ai-guard', 'prompt_injection.blocked', { id: c.id });
+  }
+  findDuplicate(c);
+  emit();
+  aiFirstLineTurn(c);
+}
+
+function findDuplicate(c) {
+  const loc = c.speechLoc || c.gps;
+  if (!loc || !c.card || c.duplicateOf || c.incidentId) return;
+  const group = (cat) => (['medical', 'traffic'].includes(cat) ? 'people' : cat);
+  const same = (a, b) => a === 'other' || b === 'other' || group(a) === group(b);
+  const match = state.incidents.find((i) =>
+    i.status !== 'closed' && Date.now() - i.createdAt < 60 * 60 * 1000 &&
+    distanceM(loc, i.location) < 800 && same(i.category, c.card.category));
+  if (match) c.duplicateOf = { incidentId: match.id, title: match.title, distance: Math.round(distanceM(loc, match.location)) };
+}
+
+export function editCard(id, patch, by = 'operator') {
+  const c = byId(id); if (!c) return;
+  c.operatorEdits = { ...c.operatorEdits, ...patch };
+  c.card = { ...(c.card || {}), ...patch };
+  audit(by, 'card.edited', { id, fields: Object.keys(patch) });
+  emit();
+}
+
+export function confirmCall(id, by = 'operator') {
+  const c = byId(id); if (!c || !c.card) return;
+  const loc = c.speechLoc || c.gps;
+  if (c.duplicateOf) return mergeCall(id, c.duplicateOf.incidentId, by);
+  const inc = {
+    id: `I-${++incSeq}`, title: c.card.title, category: c.card.category, priority: c.card.priority,
+    services: c.card.services, summary: c.card.summary, location: loc, address: c.speechLoc?.name || c.card.address_text || 'Уточняется',
+    district: c.card.district, callIds: [c.id], status: 'dispatched', createdAt: Date.now(), updates: [], cyber: c.card.cyber,
+  };
+  state.incidents.push(inc);
+  c.incidentId = inc.id; c.status = 'confirmed'; c.endedAt = Date.now();
+  if (c.card.category === 'cyber_fraud' && c.card.cyber?.cards?.length) {
+    security('medium', 'Запрос на блокировку карты сформирован', `Карты: ${c.card.cyber.cards.join(', ')} → платформа блокировки (Cardblock)`);
+  }
+  audit(by, 'call.confirmed', { id, incident: inc.id, services: inc.services, priority: inc.priority });
+  emit();
+  return inc;
+}
+
+export function mergeCall(id, incidentId, by = 'operator') {
+  const c = byId(id); const inc = state.incidents.find((i) => i.id === incidentId);
+  if (!c || !inc) return;
+  inc.callIds.push(c.id);
+  inc.updates.push({ t: Date.now(), text: c.card?.summary || 'Дополнительный звонок' });
+  c.incidentId = inc.id; c.status = 'confirmed'; c.endedAt = Date.now();
+  audit(by, 'call.merged', { id, incident: inc.id });
+  emit();
+}
+
+export function endCall(id, by = 'operator') {
+  const c = byId(id); if (!c) return;
+  if (!['confirmed', 'closed'].includes(c.status)) c.status = 'closed';
+  c.endedAt ??= Date.now();
+  audit(by, 'call.closed', { id });
+  emit();
+}
+
+// ---------- Зоны происшествий ----------
+export function createZone({ incidentId, radius = 1000 }, by = 'supervisor') {
+  const inc = state.incidents.find((i) => i.id === incidentId); if (!inc?.location) return;
+  const zone = { id: `Z-${inc.id}`, incidentId, title: inc.title + (inc.address ? `, ${inc.address}` : ''), center: inc.location, radius, active: true, createdAt: Date.now() };
+  state.zones = state.zones.filter((z) => z.id !== zone.id).concat(zone);
+  audit(by, 'zone.created', { zone: zone.id, radius });
+  emit();
+  return zone;
+}
+export function closeZone(id, by = 'supervisor') {
+  const z = state.zones.find((x) => x.id === id); if (!z) return;
+  z.active = false; audit(by, 'zone.closed', { zone: id }); emit();
+}
+
+// ---------- Атака TDoS (демо) ----------
+export function simulateTdos() {
+  const n = 340;
+  security('critical', 'Отражена TDoS-атака на линию 112', `${n} звонков за 2 минуты с диапазона +998 33 7xx-xx-xx, длительность 3–5 с, тишина. Поток отсечён до операторов, номера добавлены в стоп-лист.`);
+  audit('tdos-guard', 'tdos.blocked', { calls: n });
+  emit();
+}
+
+export const byId = (id) => state.calls.find((c) => c.id === String(id));
+const mask = (p) => p.replace(/(\d{2})\d{3}(\d{2})$/, '$1***$2');
+function randomPhone() {
+  const ops = ['90', '91', '93', '94', '97', '99', '88', '33'];
+  const d = () => Math.floor(Math.random() * 10);
+  return `+998 ${ops[Math.floor(Math.random() * ops.length)]} ${d()}${d()}${d()}-${d()}${d()}-${d()}${d()}`;
+}
+export { CATEGORIES };
