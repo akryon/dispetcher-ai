@@ -4,6 +4,13 @@ const KEY = process.env.ELEVENLABS_API_KEY;
 const MODEL = process.env.ELEVENLABS_STT_MODEL || 'scribe_v3_live';
 export const sttEnabled = () => Boolean(KEY);
 
+// Журнал событий распознавания для диагностики (без ключей и без текста разговоров)
+export const sttLog = [];
+function log(event, extra = {}) {
+  sttLog.push({ t: new Date().toISOString(), event, ...extra });
+  if (sttLog.length > 60) sttLog.shift();
+}
+
 // Потоковое распознавание речи: браузер шлёт PCM 16 кГц моно, сервер пересылает в ElevenLabs.
 // Ключ API никогда не уходит в браузер.
 export function createSttSession({ lang = 'uz', onFinal, onPartial, onError }) {
@@ -12,26 +19,45 @@ export function createSttSession({ lang = 'uz', onFinal, onPartial, onError }) {
     audio_format: 'pcm_16000',
     commit_strategy: 'vad',
     // Язык задаётся жёстко: при автоопределении узбекская речь иногда распознаётся как русская
-    language_code: lang === 'ru' ? 'rus' : 'uzb',
+    language_code: lang === 'ru' ? (process.env.STT_LANG_RU || 'ru') : (process.env.STT_LANG_UZ || 'uz'),
   });
-  const ws = new WebSocket(`wss://api.elevenlabs.io/v1/speech-to-text/realtime?${params}`, { headers: { 'xi-api-key': KEY } });
+  let ws;
   const queue = [];
-  let open = false;
+  let closed = false;
+  let chunks = 0;
 
-  ws.on('open', () => { open = true; while (queue.length) ws.send(queue.shift()); });
+  try {
+    ws = new WebSocket(`wss://api.elevenlabs.io/v1/speech-to-text/realtime?${params}`, { headers: { 'xi-api-key': KEY } });
+  } catch (e) { log('create_failed', { error: e.message }); onError?.(e.message); return { sendAudio() {}, close() {} }; }
+
+  ws.on('open', () => { log('open', { lang: params.get('language_code'), model: MODEL }); while (queue.length && ws.readyState === 1) ws.send(queue.shift()); });
+  ws.on('unexpected-response', (req, res) => {
+    let body = '';
+    res.on('data', (d) => { body += d; });
+    res.on('end', () => { log('rejected', { status: res.statusCode, body: body.slice(0, 300) }); onError?.(`STT rejected ${res.statusCode}`); });
+  });
   ws.on('message', (raw) => {
     let m; try { m = JSON.parse(raw.toString()); } catch { return; }
     if (m.message_type === 'partial_transcript' && m.text) onPartial?.(m.text);
-    else if (m.message_type === 'committed_transcript' && m.text?.trim()) onFinal?.(m.text.trim());
-    else if (m.message_type === 'invalid_request' || m.message_type === 'input_error' || m.error) onError?.(m.error || m.message || m.message_type);
+    else if (m.message_type === 'committed_transcript' && m.text?.trim()) { log('committed', { chars: m.text.length }); onFinal?.(m.text.trim()); }
+    else if (m.message_type && m.message_type !== 'partial_transcript' && m.message_type !== 'committed_transcript') {
+      log('message', { type: m.message_type, detail: JSON.stringify(m).slice(0, 300) });
+      if (/error|invalid/i.test(m.message_type)) onError?.(m.message_type);
+    }
   });
-  ws.on('error', (e) => onError?.(e.message));
+  ws.on('error', (e) => { log('error', { error: e.message }); onError?.(e.message); });
+  ws.on('close', (code, reason) => { log('close', { code, reason: reason?.toString().slice(0, 200), chunks }); });
 
   return {
     sendAudio(buf) {
+      if (closed) return;
+      chunks++;
       const msg = JSON.stringify({ message_type: 'input_audio_chunk', audio_base_64: Buffer.from(buf).toString('base64'), commit: false, sample_rate: 16000 });
-      if (open) ws.send(msg); else if (queue.length < 50) queue.push(msg);
+      try {
+        if (ws.readyState === 1) ws.send(msg);
+        else if (ws.readyState === 0 && queue.length < 50) queue.push(msg);
+      } catch (e) { log('send_failed', { error: e.message }); }
     },
-    close() { try { ws.close(); } catch {} },
+    close() { closed = true; try { ws.close(); } catch {} },
   };
 }

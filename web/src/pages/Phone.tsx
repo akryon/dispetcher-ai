@@ -45,15 +45,26 @@ export default function Phone() {
     a.play().catch(() => { speaking.current = false; setAiTalking(false) })
   }
 
-  const startMic = async (sock: WebSocket) => {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } })
-    const ctx = new AudioContext({ sampleRate: 16000 })
+  const startMic = (sock: WebSocket, stream: MediaStream) => {
+    // Не все телефоны дают 16 кГц напрямую, поэтому при необходимости пересчитываем частоту
+    let ctx: AudioContext
+    try { ctx = new AudioContext({ sampleRate: 16000 }) } catch { ctx = new AudioContext() }
+    ctx.resume().catch(() => {})
+    const ratio = ctx.sampleRate / 16000
     const src = ctx.createMediaStreamSource(stream)
     const node = ctx.createScriptProcessor(4096, 1, 1)
     node.onaudioprocess = (e) => {
       const f = e.inputBuffer.getChannelData(0)
-      const pcm = new Int16Array(f.length)
-      if (!speaking.current) for (let i = 0; i < f.length; i++) pcm[i] = Math.max(-1, Math.min(1, f[i])) * 0x7fff
+      const n = Math.floor(f.length / ratio)
+      const pcm = new Int16Array(n)
+      if (!speaking.current) {
+        for (let i = 0; i < n; i++) {
+          const a = Math.floor(i * ratio), b = Math.min(f.length, Math.floor((i + 1) * ratio))
+          let sum = 0
+          for (let j = a; j < b; j++) sum += f[j]
+          pcm[i] = Math.max(-1, Math.min(1, sum / Math.max(1, b - a))) * 0x7fff
+        }
+      }
       if (sock.readyState === 1) sock.send(pcm.buffer)
     }
     src.connect(node); node.connect(ctx.destination)
@@ -62,21 +73,30 @@ export default function Phone() {
 
   const call = async () => {
     player.current = new Audio(); player.current.play().catch(() => {})
-    setPhase('calling'); setStatus(T.connecting)
+    setPhase('calling')
+    // Сначала доступ к микрофону, и только потом соединение: так приветствие слышно целиком
+    let stream: MediaStream | null = null
+    if (stt) {
+      setStatus(T.micAsk)
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } }) }
+      catch { setStatus(T.noMic) }
+    }
+    setStatus(T.connecting)
     const sock = new WebSocket(wsUrl('phone'))
     ws.current = sock
     // Геолокация определяется параллельно и досылается, звонок не ждёт её
     getGps().then((g) => { setGps(g); if (g && sock.readyState === 1) sock.send(JSON.stringify({ type: 'call.gps', gps: g })) })
-    sock.onopen = async () => {
+    sock.onopen = () => {
+      if (stream) startMic(sock, stream)
       sock.send(JSON.stringify({ type: 'call.start', lang, gps: null }))
       setPhase('live'); setStarted(Date.now()); setStatus('')
-      if (stt) { try { await startMic(sock) } catch { setStatus(T.noMic) } }
     }
     sock.onmessage = (e) => {
       const m = JSON.parse(e.data)
       if (m.type === 'call') { setLines(m.data.transcript); setPartial('') }
       if (m.type === 'partial') setPartial(m.text)
       if (m.type === 'audio') playAi(m.data, m.mime)
+      if (m.type === 'stt.error') { setStt(false); setShowText(true) }
     }
     sock.onclose = () => setPhase((p) => (p === 'live' ? 'ended' : p))
   }
@@ -156,13 +176,13 @@ export default function Phone() {
 
 const TXT = {
   uz: {
-    demo: 'demo', hint: 'Favqulodda vaziyatda tugmani bosing va nima bo‘lganini ayting', locating: 'Joylashuv aniqlanmoqda…', connecting: 'Ulanmoqda…',
+    demo: 'demo', hint: 'Favqulodda vaziyatda tugmani bosing va nima bo‘lganini ayting', locating: 'Joylashuv aniqlanmoqda…', connecting: 'Ulanmoqda…', micAsk: 'Mikrofonga ruxsat bering…',
     noMic: 'Mikrofonga ruxsat berilmadi', onLine: 'Liniyada', talking: 'Gapirmoqda…', textToggle: 'Matnni ko‘rsatish', ended: 'Qo‘ng‘iroq tugadi', gpsOk: 'Joylashuv yuborildi', gpsNo: 'Joylashuv yo‘q',
     listening: 'tinglanmoqda', typeHere: 'Nima bo‘ldi? (matn rejimi)', hangup: 'Tugatish', again: 'Yana qo‘ng‘iroq qilish',
     privacy: 'Bu hakaton uchun demo-sahifa. Haqiqiy favqulodda holatda 112 raqamiga qo‘ng‘iroq qiling.',
   },
   ru: {
-    demo: 'демо', hint: 'В экстренной ситуации нажмите кнопку и расскажите, что случилось', locating: 'Определяем местоположение…', connecting: 'Соединение…',
+    demo: 'демо', hint: 'В экстренной ситуации нажмите кнопку и расскажите, что случилось', locating: 'Определяем местоположение…', connecting: 'Соединение…', micAsk: 'Разрешите доступ к микрофону…',
     noMic: 'Нет доступа к микрофону', onLine: 'На линии', talking: 'Говорит…', textToggle: 'Показать текст', ended: 'Звонок завершён', gpsOk: 'Местоположение передано', gpsNo: 'Без местоположения',
     listening: 'слушаем', typeHere: 'Что случилось? (текстовый режим)', hangup: 'Завершить', again: 'Позвонить ещё раз',
     privacy: 'Это демо-страница для хакатона. В реальной экстренной ситуации звоните 112.',

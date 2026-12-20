@@ -7,7 +7,7 @@ import { WebSocketServer } from 'ws';
 import * as store from './store.js';
 import { SCRIPTS, playScript, seedBackground } from './demo.js';
 import { aiEnabled } from './extract.js';
-import { createSttSession, sttEnabled } from './stt.js';
+import { createSttSession, sttEnabled, sttLog } from './stt.js';
 import { synthesize, ttsEnabled } from './tts.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -26,6 +26,7 @@ app.use((req, res, next) => {
 
 app.get('/api/health', (req, res) => res.json({ ok: true, ai: aiEnabled(), stt: sttEnabled(), tts: ttsEnabled() }));
 app.get('/api/scripts', (req, res) => res.json(SCRIPTS.map(({ id, label, lang }) => ({ id, label, lang }))));
+app.get('/api/debug/stt', (req, res) => res.json(sttLog));
 app.get('/api/audit/verify', (req, res) => res.json(store.verifyAudit()));
 
 const dist = path.resolve(__dirname, '../../web/dist');
@@ -82,7 +83,7 @@ wss.on('connection', (ws, req) => {
             lang: call.lang,
             onFinal: (text) => store.addLine(call.id, 'caller', text),
             onPartial: (text) => send({ type: 'partial', text }),
-            onError: (e) => send({ type: 'error', message: e }),
+            onError: (e) => send({ type: 'stt.error', message: String(e) }),
           });
         }
         return;
@@ -114,6 +115,10 @@ function sanitizePatch(p = {}) {
   for (const k of EDITABLE) if (k in p) out[k] = typeof p[k] === 'string' ? p[k].slice(0, 300) : p[k];
   return out;
 }
+
+// Защита от падения: ошибка в одном звонке не должна обрывать все остальные
+process.on('uncaughtException', (e) => console.error('[uncaught]', e));
+process.on('unhandledRejection', (e) => console.error('[unhandled]', e));
 
 seedBackground();
 // Заранее озвучиваем типовые фразы, чтобы ИИ отвечал без задержки
