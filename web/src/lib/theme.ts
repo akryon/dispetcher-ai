@@ -28,8 +28,8 @@ export const FRAMES: { id: Frame; name: string; color: string }[] = [
   { id: 'plum', name: 'Слива', color: '#2e2439' },
   { id: 'espresso', name: 'Эспрессо', color: '#2f2723' },
 ]
-const FKEY = 'dispetcher.frame.v2'
-const readFrame = (): Frame => { try { return (localStorage.getItem(FKEY) as Frame) || 'navy' } catch { return 'navy' } }
+const FKEY = 'dispetcher.frame.v3'
+const readFrame = (): Frame => { try { return (localStorage.getItem(FKEY) as Frame) || 'graphite' } catch { return 'graphite' } }
 const applyFrame = (f: Frame) => { document.documentElement.dataset.frame = f }
 applyFrame(readFrame())
 const frameListeners = new Set<(f: Frame) => void>()
