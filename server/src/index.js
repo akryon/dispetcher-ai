@@ -57,7 +57,7 @@ wss.on('connection', (ws, req) => {
     // Голос ИИ-помощника: синтезируем и отправляем на телефон звонящего
     const u2 = store.onAiSay(async (callId, text) => {
       if (callId !== myCallId || !ttsEnabled()) return;
-      const audio = await synthesize(text);
+      const audio = await synthesize(spoken(text, store.byId(callId)?.lang));
       if (audio) send({ type: 'audio', mime: 'audio/mpeg', data: audio });
     });
     unsub = () => { u1(); u2(); };
@@ -77,7 +77,7 @@ wss.on('connection', (ws, req) => {
         send({ type: 'call', data: { id: call.id, status: call.status, transcript: call.transcript } });
         // Приветствие ИИ создаётся вместе со звонком, поэтому его голос досылаем отдельно
         const greet = call.transcript.find((l) => l.role === 'ai');
-        if (greet && ttsEnabled()) synthesize(greet.text).then((audio) => audio && send({ type: 'audio', mime: 'audio/mpeg', data: audio }));
+        if (greet && ttsEnabled()) synthesize(spoken(greet.text, call.lang)).then((audio) => audio && send({ type: 'audio', mime: 'audio/mpeg', data: audio }));
         if (sttEnabled()) {
           stt = createSttSession({
             lang: call.lang,
@@ -108,6 +108,30 @@ wss.on('connection', (ws, req) => {
   ws.on('close', () => { unsub(); stt?.close(); if (myCallId) store.endCall(myCallId, 'caller'); });
 });
 
+// Как произносить номер «112»: на экране цифры, голосом словами (вариант выбирается на /api/tts-preview)
+export const SPEECH_112 = { uz: process.env.SPEECH_112_UZ || 'Yuz o‘n ikki', ru: process.env.SPEECH_112_RU || 'Сто двенадцать' };
+function spoken(text, lang) { return String(text).replace(/\b112\b/g, lang === 'ru' ? SPEECH_112.ru : SPEECH_112.uz); }
+
+// Прослушивание вариантов приветствия. Только фиксированный список фраз, произвольный текст не принимается.
+const GREETING_VARIANTS = [
+  'Yuz o‘n ikki, eshitaman. Nima bo‘ldi?',
+  'Bir yuz o‘n ikki, eshitaman. Nima bo‘ldi?',
+  'Bir, bir, ikki. Eshitaman, nima bo‘ldi?',
+  'Favqulodda xizmat, eshitaman. Nima bo‘ldi?',
+  'Assalomu alaykum, yuz o‘n ikki xizmati. Nima bo‘ldi?',
+  'Сто двенадцать, слушаю. Что случилось?',
+];
+app.get('/api/tts-preview', async (req, res) => {
+  const v = Number(req.query.v);
+  if (!Number.isInteger(v) || !GREETING_VARIANTS[v - 1]) {
+    return res.type('html').send(`<meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font:16px system-ui;background:#0b1220;color:#e2e8f0;padding:20px">
+      <h2>Варианты приветствия</h2>${GREETING_VARIANTS.map((t, i) => `<p><b>${i + 1}.</b> ${t}<br><audio controls preload="none" src="/api/tts-preview?v=${i + 1}"></audio></p>`).join('')}</body>`);
+  }
+  const audio = await synthesize(GREETING_VARIANTS[v - 1]);
+  if (!audio) return res.status(503).send('TTS недоступен');
+  res.type('audio/mpeg').send(Buffer.from(audio, 'base64'));
+});
+
 function valid(g) { return g && Number.isFinite(+g.lat) && Number.isFinite(+g.lng) && Math.abs(+g.lat) <= 90 && Math.abs(+g.lng) <= 180; }
 const EDITABLE = ['title', 'category', 'priority', 'services', 'summary', 'address_text'];
 function sanitizePatch(p = {}) {
@@ -122,7 +146,7 @@ process.on('unhandledRejection', (e) => console.error('[unhandled]', e));
 
 seedBackground();
 // Заранее озвучиваем типовые фразы, чтобы ИИ отвечал без задержки
-if (ttsEnabled()) (async () => { for (const t of store.allPhrases()) await synthesize(t); console.log('[tts] фразы озвучены заранее'); })();
+if (ttsEnabled()) (async () => { for (const t of store.allPhrases()) await synthesize(spoken(t, /[а-я]/i.test(t) ? 'ru' : 'uz')); console.log('[tts] фразы озвучены заранее'); })();
 store.audit('system', 'server.started', { ai: aiEnabled(), stt: sttEnabled() });
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => console.log(`Dispetcher AI: http://localhost:${PORT}  (ИИ: ${aiEnabled() ? 'Claude' : 'правила'}, речь: ${sttEnabled() ? 'ElevenLabs' : 'нет ключа'})`));

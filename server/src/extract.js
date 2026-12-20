@@ -88,7 +88,7 @@ export async function extractCard(transcript, ctx = {}) {
       system: SYSTEM,
       tools: [TOOL],
       tool_choice: { type: 'tool', name: 'fill_call_card' },
-      messages: [{ role: 'user', content: `Расшифровка вызова${ctx.zone ? ` (звонок из зоны происшествия: ${ctx.zone})` : ''}:\n<transcript>\n${text}\n</transcript>` }],
+      messages: [{ role: 'user', content: `Расшифровка вызова${ctx.zone ? ` (звонок из зоны происшествия: ${ctx.zone})` : ''}:\n<transcript>\n${text}\n</transcript>${ctx.place ? `\nСправочник СОАТО нашёл в речи место: ${ctx.place}. Используй это правильное написание в address_text (плюс улицу, дом, ориентир, если названы).` : ''}` }],
     });
     const block = res.content.find((b) => b.type === 'tool_use');
     if (!block) return ruleBased(transcript);

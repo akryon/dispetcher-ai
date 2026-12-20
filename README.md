@@ -21,6 +21,9 @@ npm start                            # http://localhost:3000, телефон: /1
 ```
 Без ключей система работает в резервном режиме: анализ по правилам, звонок текстом.
 
+## Данные
+Справочник регионов, районов и махаллей Узбекистана (СОАТО): [Khudayberdiyev0022/uzbekistan-regions](https://github.com/Khudayberdiyev0022/uzbekistan-regions), лицензия MIT (server/data/LICENSE-uz-places.txt). Координаты: OpenStreetMap Nominatim.
+
 ## Стек
 Node.js (Express, WebSocket), React + Vite + Tailwind, Leaflet (карта OpenStreetMap / CARTO),
 Claude API (анализ вызова), ElevenLabs Scribe (распознавание речи) и TTS (голос ИИ).

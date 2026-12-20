@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { extractCard, CATEGORIES } from './extract.js';
 import { geocode, distanceM, districtOf } from './geo.js';
 import { uzCyrToLat } from './translit.js';
+import { findPlace, geocodeOnline } from './places.js';
 
 const listeners = new Set();
 export const state = { calls: [], incidents: [], audit: [], security: [], zones: [] };
@@ -97,6 +98,7 @@ const ZONE_UZ = { fire: 'Yong‘in', traffic: 'Avariya', gas: 'Gaz', violent: 'H
 const ZONE_RU = { fire: 'пожара', traffic: 'аварии', gas: 'газа', violent: 'происшествия', medical: 'происшествия' };
 export function allPhrases() {
   const out = [];
+  // фразы с «112» кэшируются в произносимом виде в index.js
   for (const v of Object.values(PHRASES)) for (const l of ['uz', 'ru']) out.push(...[].concat(v[l]));
   for (const l of Object.values(ZONE_UZ)) out.push(`112, eshitaman. ${l} haqidami?`);
   return out;
@@ -158,7 +160,7 @@ function aiFirstLineTurn(c) {
     return emit();
   }
   // Диалог по недостающим данным: что случилось → где → переспрос адреса → передача человеку
-  const where = c.card.address_text || c.speechLoc?.name;
+  const where = c.card.address_text || c.card.place?.label || c.speechLoc?.name;
   if (c.aiPhase === 'confirm') {
     c.confirmTries = (c.confirmTries || 0) + 1;
     if (/^[\s,.!]*(ha|xa|ҳа|ха|hа|to‘g‘ri|tog'ri|to'g'ri|togri|shunday|albatta|xuddi|да|верно|правильно|точно|так)/i.test(last.trim()) || c.confirmTries >= 3) {
@@ -243,11 +245,18 @@ function scheduleExtract(c) {
 
 async function runExtract(c) {
   const zone = c.zoneId && state.zones.find((z) => z.id === c.zoneId);
-  const card = await extractCard(c.transcript, { zone: zone?.title });
-  c.card = { ...card, ...c.operatorEdits };
-  // Геопривязка: адрес из речи + сверка с геолокацией
   const callerText = c.transcript.filter((l) => l.role === 'caller').map((l) => l.text).join(' ');
+  // Справочник СОАТО: регион, район, махалля с исправлением ошибок распознавания
+  const place = findPlace(callerText);
+  const card = await extractCard(c.transcript, { zone: zone?.title, place: place?.label });
+  c.card = { ...card, ...c.operatorEdits, place };
+  // Геопривязка: сначала точные ориентиры Ташкента, затем OpenStreetMap по всей стране
   c.speechLoc = geocode(`${card.address_text || ''} ${callerText}`);
+  if (place?.district && (!c.speechLoc || place.region !== 'Toshkent shahri')) {
+    const q1 = [card.address_text, place.quarter && `${place.quarter} mahallasi`, place.district, place.region].filter(Boolean).join(', ');
+    const hit = (await geocodeOnline(q1)) || (await geocodeOnline(`${place.district}, ${place.region}`));
+    if (hit) c.speechLoc = { ...hit, name: place.label, district: place.district, source: 'osm' };
+  }
   if (!card.address_text && c.speechLoc) {
     // Для переспроса используем слова самого звонящего, а не название из справочника
     const line = c.transcript.filter((l) => l.role === 'caller' && geocode(l.text)).at(-1);
@@ -257,7 +266,7 @@ async function runExtract(c) {
     const d = Math.round(distanceM(c.gps, c.speechLoc));
     c.locCheck = { distance: d, status: d < 1500 ? 'match' : 'mismatch' };
   } else c.locCheck = null;
-  c.card.district = districtOf(c.speechLoc || c.gps);
+  c.card.district = place?.district || districtOf(c.speechLoc || c.gps);
   if (card.manipulation_attempt && !c.flags.includes('manip')) {
     c.flags.push('manip');
     security('high', 'Попытка манипуляции ИИ голосом', `Вызов №${c.id}: звонящий пытался давать команды системе. Команда проигнорирована, решение за оператором.`);
