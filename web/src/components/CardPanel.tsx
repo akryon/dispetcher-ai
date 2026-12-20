@@ -62,7 +62,7 @@ export default function CardPanel({ call, send }: { call: Call; send: (m: Record
                 <button key={p} role="radio" aria-checked={on} disabled={done} onClick={() => edit({ priority: p })}
                   className={`h-7 whitespace-nowrap rounded px-1 text-[11.5px] font-medium transition-colors ${on ? 'text-canvas' : 'text-fg-muted ring-1 ring-line-strong hover:text-fg'}`}
                   style={on ? { background: col } : undefined}>
-                  {p === 1 ? 'Угроза жизни' : p === 2 ? 'Срочно' : 'Не срочно'}
+                  {p === 1 ? 'Угроза' : p === 2 ? 'Срочно' : 'Не срочно'}
                 </button>
               )
             })}

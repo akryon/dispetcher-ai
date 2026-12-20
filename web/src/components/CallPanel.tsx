@@ -106,15 +106,15 @@ export default function CallPanel({ call, send }: { call: Call; send: (m: Record
             const w = WHO[l.role]
             const minor = l.filler || l.hold
             if (minor) return (
-              <li key={i} className="rise grid grid-cols-[64px_96px_1fr] gap-3 py-0.5 text-xs text-fg-faint">
+              <li key={i} className="rise grid grid-cols-[52px_84px_1fr] gap-3 py-0.5 text-xs text-fg-faint">
                 <span className="num">{fmtDur(l.t - start)}</span><span>{w.label}</span><span className="italic">{l.text}</span>
               </li>
             )
             const sound = /^\s*\[.*\]\s*$/.test(l.text)
             return (
-              <li key={i} className={`rise grid grid-cols-[64px_96px_1fr] gap-3 rounded-md py-1.5 ${l.role === 'caller' ? '' : ''}`}>
+              <li key={i} className={`rise grid grid-cols-[52px_84px_1fr] gap-3 rounded-md py-1.5 ${l.role === 'caller' ? '' : ''}`}>
                 <span className="num pt-[3px] text-xs text-fg-faint">{fmtDur(l.t - start)}</span>
-                <span className={`flex items-center gap-1 pt-[2px] text-xs font-medium ${w.cls}`}>{w.icon}{w.label}</span>
+                <span className={`flex items-start gap-1 whitespace-nowrap pt-[3px] text-xs font-medium ${w.cls}`}>{w.icon}{w.label}</span>
                 <span className={`text-[15px] leading-relaxed ${sound ? 'italic text-p2' : l.role === 'caller' ? 'text-fg' : 'text-fg-muted'}`}>
                   {l.role === 'caller' ? highlight(l.text) : l.text}
                 </span>
@@ -122,7 +122,7 @@ export default function CallPanel({ call, send }: { call: Call; send: (m: Record
             )
           })}
           {call.partial && live && (
-            <li className="grid grid-cols-[64px_96px_1fr] gap-3 py-1.5">
+            <li className="grid grid-cols-[52px_84px_1fr] gap-3 py-1.5">
               <span className="num pt-[3px] text-xs text-fg-faint">{fmtDur(now - start)}</span>
               <span className="flex items-center gap-1.5 pt-[2px] text-xs font-medium text-fg-muted"><span className="eq text-fg-muted"><span /><span /><span /></span></span>
               <span className="text-[15px] leading-relaxed text-fg-faint">{call.partial}</span>
