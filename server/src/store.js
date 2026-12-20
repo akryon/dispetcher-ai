@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { extractCard, CATEGORIES } from './extract.js';
 import { geocode, distanceM, districtOf } from './geo.js';
+import { uzCyrToLat } from './translit.js';
 
 const listeners = new Set();
 export const state = { calls: [], incidents: [], audit: [], security: [], zones: [] };
@@ -159,7 +160,8 @@ function aiFirstLineTurn(c) {
   // Диалог по недостающим данным: что случилось → где → переспрос адреса → передача человеку
   const where = c.card.address_text || c.speechLoc?.name;
   if (c.aiPhase === 'confirm') {
-    if (/^(ha|xa|ha-ha|to‘g‘ri|tog'ri|to'g'ri|shunday|albatta|да|верно|правильно|точно|так)/i.test(last.trim())) {
+    c.confirmTries = (c.confirmTries || 0) + 1;
+    if (/^[\s,.!]*(ha|xa|ҳа|ха|hа|to‘g‘ri|tog'ri|to'g'ri|togri|shunday|albatta|xuddi|да|верно|правильно|точно|так)/i.test(last.trim()) || c.confirmTries >= 3) {
       aiSay(c, P('connect'));
       return handOff(c, 'Адрес подтверждён звонящим');
     }
@@ -201,6 +203,7 @@ export function answerCall(id, by = 'operator') {
 
 export function addLine(id, role, text) {
   const c = byId(id); if (!c || !text?.trim()) return;
+  if (role === 'caller' && c.lang === 'uz') text = uzCyrToLat(text);
   c.transcript.push({ role, text: text.trim(), t: Date.now() });
   if (role === 'caller') c.partial = '';
   emit();
