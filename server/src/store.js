@@ -70,7 +70,7 @@ export function createCall({ source = 'demo', phone, lang = 'uz', gps = null, la
     call.aiTurns = 0;
     const ru = lang === 'ru';
     const greet = zone
-      ? (ru ? `112, слушаю. Вы по поводу: ${ZONE_RU[zone.category] || 'происшествия'}?` : `112, eshitaman. ${ZONE_UZ[zone.category] || 'Voqea'} haqidami?`)
+      ? (ru ? `112, слушаю. Вы по поводу: ${ZONE_RU[zone.category] || 'происшествия'}?` : `Favqulodda xizmat, eshitaman. ${ZONE_UZ[zone.category] || 'Voqea'} haqidami?`)
       : (ru ? PHRASES.greet.ru : PHRASES.greet.uz);
     aiSay(call, greet);
   }
@@ -82,7 +82,7 @@ export const settings = { aiFirstLine: process.env.AI_FIRST_LINE !== 'false' };
 
 // Короткие разговорные фразы. Озвучиваются заранее при запуске сервера, чтобы звучали мгновенно.
 export const PHRASES = {
-  greet: { uz: '112, eshitaman. Nima bo‘ldi?', ru: '112, слушаю. Что случилось?' },
+  greet: { uz: 'Favqulodda xizmat, eshitaman. Nima bo‘ldi?', ru: '112, слушаю. Что случилось?' },
   filler: { uz: ['Xo‘p, tushundim…', 'Ha, ha, eshityapman…', 'Xo‘p…'], ru: ['Так, понял…', 'Да-да, слушаю…', 'Хорошо…'] },
   where: { uz: 'Qayerdasiz? Manzilni ayting.', ru: 'Где вы находитесь? Назовите адрес.' },
   whereAgain: { uz: 'Unda aniq manzilni ayting, yaqinida nima bor?', ru: 'Тогда назовите точный адрес, что рядом?' },
@@ -100,7 +100,7 @@ export function allPhrases() {
   const out = [];
   // фразы с «112» кэшируются в произносимом виде в index.js
   for (const v of Object.values(PHRASES)) for (const l of ['uz', 'ru']) out.push(...[].concat(v[l]));
-  for (const l of Object.values(ZONE_UZ)) out.push(`112, eshitaman. ${l} haqidami?`);
+  for (const l of Object.values(ZONE_UZ)) out.push(`Favqulodda xizmat, eshitaman. ${l} haqidami?`);
   return out;
 }
 export function setSettings(patch, by = 'supervisor') {
