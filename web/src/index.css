@@ -39,7 +39,7 @@ body {
 
 /* Микро-подписи как на пультах: мелко, заглавными, с разрядкой */
 .label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-fg-faint); font-weight: 500; }
-.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 
 /* Тонкие полосы прокрутки */
 * { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.12) transparent; }

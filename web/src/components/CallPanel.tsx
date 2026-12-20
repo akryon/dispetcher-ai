@@ -7,8 +7,8 @@ import { Button } from './ui/kit'
 const SOURCE: Record<string, string> = { demo: 'демо-сценарий', 'web-phone': 'веб-телефон', sip: 'телефонная линия' }
 
 // Слова, которые подсвечиваются в расшифровке: оператор видит главное, не читая всё
-const DANGER = /(qon\w*|pichoq\w*|yong‘?in\w*|yonyapti|yonmoqda|nafas\w*|hushi\w*|o‘q|qurol\w*|gaz hidi|urib ketdi|avariya\w*|кров\w*|нож\w*|пожар\w*|гори\w*|не дыш\w*|без сознания|оруж\w*|запах газа|сбил\w*|авари\w*|ДТП)/gi
-const PLACE = /(\b[A-ZА-ЯЎҚҒҲ][\w‘'ʻ-]+\s(?:viloyati|tumani|shahri|ko‘chasi|mahallasi|kvartali|район\w*|улиц\w*|област\w*)|\b(?:ko‘chasi|mahallasi|kvartal|dom|uy)\s?\d+[\w/-]*)/g
+const DANGER = /(qon\w*|yiqil\w*|pichoq\w*|yong‘?in\w*|yonyapti|yonmoqda|nafas\w*|hushi\w*|o‘q|qurol\w*|gaz hidi|urib ketdi|avariya\w*|кров\w*|нож\w*|пожар\w*|гори\w*|не дыш\w*|без сознания|оруж\w*|запах газа|сбил\w*|авари\w*|ДТП)/gi
+const PLACE = /((?:\b[A-ZА-Я][\w‘'ʻ-]+\s)?\d+[-\s](?:kvartal\w*|uy\w*|dom|мавзе|квартал\w*|дом\w*)|\b[A-ZА-ЯЎҚҒҲ][\w‘'ʻ-]+\s(?:viloyati|tumani|shahri|ko‘chasi|mahallasi|kvartali|район\w*|улиц\w*|област\w*)|\b(?:ko‘chasi|mahallasi|kvartal|dom|uy)\s?\d+[\w/-]*)/g
 
 function highlight(text: string): ReactNode[] {
   const out: ReactNode[] = []

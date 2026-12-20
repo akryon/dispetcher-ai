@@ -65,7 +65,7 @@ export default function SecurityView({ snap, send }: { snap: Snapshot; send: (m:
         <div className="min-h-0 flex-1 overflow-y-auto">
           <table className="w-full text-xs">
             <thead className="sticky top-0 bg-panel"><tr className="text-left">{['#', 'время', 'кто', 'действие', 'хеш'].map((h) => <th key={h} className="label border-b border-line px-4 py-2 !text-[10px]">{h}</th>)}</tr></thead>
-            <tbody className="num">
+            <tbody className="num font-mono">
               {[...snap.audit].reverse().map((a) => (
                 <tr key={a.i} className="border-b border-line/60 hover:bg-raised/50">
                   <td className="px-4 py-1.5 text-fg-faint">{a.i}</td>

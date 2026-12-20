@@ -20,7 +20,7 @@ function Logo() {
     <div className="flex items-center gap-2.5">
       {/* знак: «112» в рамке, как маркировка на пульте */}
       <span className="num grid h-6 place-items-center rounded-[4px] border border-p1/60 px-1.5 text-[11px] font-semibold leading-none text-p1">112</span>
-      <span className="text-[15px] font-semibold tracking-tight">Dispetcher<span className="text-fg-faint"> AI</span></span>
+      <span className="whitespace-nowrap text-[15px] font-semibold tracking-tight">Dispetcher<span className="text-fg-faint"> AI</span></span>
     </div>
   )
 }
@@ -78,12 +78,12 @@ function Console({ token, logout }: { token: string; logout: () => void }) {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-6 border-b border-line bg-panel pl-4 pr-3">
+      <header className="flex h-12 shrink-0 items-center gap-4 xl:gap-6 border-b border-line bg-panel pl-4 pr-3">
         <Logo />
         <nav className="flex h-full items-stretch gap-1" aria-label="Разделы">
           {VIEWS.map(([k, label]) => (
             <button key={k} onClick={() => setView(k)} aria-current={view === k ? 'page' : undefined}
-              className={`relative flex items-center gap-1.5 px-2.5 text-[13px] transition-colors ${view === k ? 'text-fg' : 'text-fg-faint hover:text-fg-muted'}`}>
+              className={`relative flex items-center gap-1.5 whitespace-nowrap px-2.5 text-[13px] transition-colors ${view === k ? 'text-fg' : 'text-fg-faint hover:text-fg-muted'}`}>
               {label}
               {k === 'security' && snap.security.length > 0 && <span className="num rounded bg-p1/15 px-1 text-[10px] text-p1">{snap.security.length}</span>}
               {view === k && <span className="absolute inset-x-2 -bottom-px h-[2px] rounded-full bg-fg" />}
@@ -92,7 +92,7 @@ function Console({ token, logout }: { token: string; logout: () => void }) {
         </nav>
 
         {/* Состояние линии: компактной строкой, как табло */}
-        <dl className="ml-auto hidden items-center gap-5 text-xs lg:flex">
+        <dl className="ml-auto hidden items-center gap-4 whitespace-nowrap text-xs xl:flex">
           {([['Ждут', kpi.queue, kpi.queue ? 'text-p1' : ''], ['ИИ', kpi.ai, kpi.ai ? 'text-ai' : ''], ['Линия', kpi.active, ''], ['Событий', kpi.incidents, '']] as const).map(([k, v, cls]) => (
             <div key={k} className="flex items-baseline gap-1.5"><dt className="text-fg-faint">{k}</dt><dd className={`num text-sm font-medium ${cls || 'text-fg'}`}>{v}</dd></div>
           ))}
@@ -102,7 +102,7 @@ function Console({ token, logout }: { token: string; logout: () => void }) {
 
         <div className="flex items-center gap-2">
           <button role="switch" aria-checked={snap.settings.aiFirstLine} onClick={() => send({ type: 'settings', aiFirstLine: !snap.settings.aiFirstLine })}
-            className="flex h-8 items-center gap-2 rounded-md px-2.5 text-[13px] text-fg-muted ring-1 ring-line-strong transition-colors hover:bg-hover hover:text-fg" title="ИИ отвечает первым, пока операторы заняты">
+            className="ml-auto flex h-8 items-center gap-2 whitespace-nowrap rounded-md px-2.5 xl:ml-0 text-[13px] text-fg-muted ring-1 ring-line-strong transition-colors hover:bg-hover hover:text-fg" title="ИИ отвечает первым, пока операторы заняты">
             <span className={`relative h-4 w-7 rounded-full transition-colors ${snap.settings.aiFirstLine ? 'bg-ai' : 'bg-fg-faint/40'}`}>
               <span className={`absolute top-0.5 size-3 rounded-full bg-canvas transition-[left] ${snap.settings.aiFirstLine ? 'left-3.5' : 'left-0.5'}`} />
             </span>

@@ -8,7 +8,7 @@ const yn = (v?: string) => (v === 'yes' ? 'да' : v === 'no' ? 'нет' : '—'
 
 function Row({ k, children }: { k: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[96px_1fr] items-baseline gap-3 border-b border-line py-2 last:border-0">
+    <div className="grid grid-cols-[88px_1fr] items-baseline gap-3 border-b border-line py-2 last:border-0">
       <dt className="label">{k}</dt><dd className="min-w-0 text-[13px]">{children}</dd>
     </div>
   )
@@ -54,13 +54,13 @@ export default function CardPanel({ call, send }: { call: Call; send: (m: Record
 
       <dl className="border-t border-line px-4">
         <Row k="Приоритет">
-          <div className="flex gap-1" role="radiogroup" aria-label="Приоритет">
+          <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label="Приоритет">
             {[1, 2, 3].map((p) => {
               const on = c.priority === p
               const col = p === 1 ? 'var(--color-p1)' : p === 2 ? 'var(--color-p2)' : 'var(--color-p3)'
               return (
                 <button key={p} role="radio" aria-checked={on} disabled={done} onClick={() => edit({ priority: p })}
-                  className={`h-7 rounded px-2 text-xs font-medium transition-colors ${on ? 'text-canvas' : 'text-fg-muted ring-1 ring-line-strong hover:text-fg'}`}
+                  className={`h-7 whitespace-nowrap rounded px-1 text-[11.5px] font-medium transition-colors ${on ? 'text-canvas' : 'text-fg-muted ring-1 ring-line-strong hover:text-fg'}`}
                   style={on ? { background: col } : undefined}>
                   {p === 1 ? 'Угроза жизни' : p === 2 ? 'Срочно' : 'Не срочно'}
                 </button>
@@ -130,7 +130,8 @@ export default function CardPanel({ call, send }: { call: Call; send: (m: Record
         {!done && call.status === 'closed' && <Note tone="warn" icon={<AlertTriangle size={15} />}>Звонящий положил трубку. Проверьте карточку и передайте службам.</Note>}
       </div>
 
-      <div className="px-4 py-3">
+      {/* Кнопка передачи всегда видна, даже если карточка длинная */}
+      <div className="sticky bottom-0 z-10 border-t border-line bg-panel px-4 py-3">
         {!done ? (
           c.category === 'info'
             ? <p className="text-center text-[13px] text-fg-faint">Справочный звонок, выезд не нужен</p>
