@@ -18,8 +18,9 @@ export default function MapView({ incidents, zones, call, focus, height = '100%'
     <div style={{ height }} className="overflow-hidden rounded-xl ring-1 ring-white/10">
       <MapContainer center={TASHKENT} zoom={zoom} zoomControl={false} style={{ height: '100%', width: '100%' }}>
         <TileLayer
-          url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-          attribution='&copy; OpenStreetMap &copy; CARTO'
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution='&copy; OpenStreetMap'
+          className="dark-tiles"
         />
         {zones.filter((z) => z.active).map((z) => (
           <Circle key={z.id} center={[z.center.lat, z.center.lng]} radius={z.radius}

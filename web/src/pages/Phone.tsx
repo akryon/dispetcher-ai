@@ -19,6 +19,8 @@ export default function Phone() {
   const [started, setStarted] = useState(0)
   const ws = useRef<WebSocket | null>(null)
   const audio = useRef<{ ctx: AudioContext; stream: MediaStream; node: ScriptProcessorNode } | null>(null)
+  const speaking = useRef(false)
+  const player = useRef<HTMLAudioElement | null>(null)
   const now = useNow()
   const T = TXT[lang]
 
@@ -31,6 +33,16 @@ export default function Phone() {
       () => resolve(null), { enableHighAccuracy: true, timeout: 6000 })
   })
 
+  // Голос ИИ: пока он говорит, микрофон не передаёт звук, чтобы система не расшифровала саму себя
+  const playAi = (b64: string, mime: string) => {
+    const a = player.current ?? new Audio()
+    player.current = a
+    a.src = `data:${mime};base64,${b64}`
+    speaking.current = true
+    a.onended = a.onerror = () => { speaking.current = false }
+    a.play().catch(() => { speaking.current = false })
+  }
+
   const startMic = async (sock: WebSocket) => {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } })
     const ctx = new AudioContext({ sampleRate: 16000 })
@@ -39,7 +51,7 @@ export default function Phone() {
     node.onaudioprocess = (e) => {
       const f = e.inputBuffer.getChannelData(0)
       const pcm = new Int16Array(f.length)
-      for (let i = 0; i < f.length; i++) pcm[i] = Math.max(-1, Math.min(1, f[i])) * 0x7fff
+      if (!speaking.current) for (let i = 0; i < f.length; i++) pcm[i] = Math.max(-1, Math.min(1, f[i])) * 0x7fff
       if (sock.readyState === 1) sock.send(pcm.buffer)
     }
     src.connect(node); node.connect(ctx.destination)
@@ -47,6 +59,7 @@ export default function Phone() {
   }
 
   const call = async () => {
+    player.current = new Audio(); player.current.play().catch(() => {})
     setPhase('calling'); setStatus(T.locating)
     const g = await getGps(); setGps(g)
     setStatus(T.connecting)
@@ -61,6 +74,7 @@ export default function Phone() {
       const m = JSON.parse(e.data)
       if (m.type === 'call') { setLines(m.data.transcript); setPartial('') }
       if (m.type === 'partial') setPartial(m.text)
+      if (m.type === 'audio') playAi(m.data, m.mime)
     }
     sock.onclose = () => setPhase((p) => (p === 'live' ? 'ended' : p))
   }

@@ -15,6 +15,7 @@
 html, body, #root { height: 100%; }
 body { @apply bg-ink-950 text-slate-100 font-sans antialiased; }
 .leaflet-container { background: #0b1220; font-family: inherit; }
+.dark-tiles { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.4); }
 .leaflet-control-attribution { font-size: 10px; background: rgba(11,18,32,.7) !important; color: #94a3b8 !important; }
 .leaflet-control-attribution a { color: #cbd5e1 !important; }
 @keyframes pulse-ring { 0% { transform: scale(.8); opacity: .9 } 100% { transform: scale(2.2); opacity: 0 } }

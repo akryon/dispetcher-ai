@@ -86,8 +86,11 @@ export function setSettings(patch, by = 'supervisor') {
   emit();
 }
 
+const aiVoiceListeners = new Set();
+export function onAiSay(fn) { aiVoiceListeners.add(fn); return () => aiVoiceListeners.delete(fn); }
 function aiSay(c, text) {
   c.transcript.push({ role: 'ai', text, t: Date.now() });
+  for (const fn of aiVoiceListeners) fn(c.id, text);
   emit();
 }
 
@@ -130,11 +133,29 @@ function aiFirstLineTurn(c) {
     audit('ai-first-line', 'info.call.closed', { id: c.id });
     return emit();
   }
-  if (c.aiTurns >= 2 || c.card.is_emergency && c.speechLoc) {
-    aiSay(c, ru ? 'Спасибо. Передаю вызов оператору, карточка уже заполнена.' : 'Rahmat. Chaqiruvni operatorga o‘tkazyapman, ma’lumotlar tayyor.');
-    return handOff(c, 'Данные собраны');
+  // Диалог по недостающим данным: что случилось → где → переспрос адреса → передача человеку
+  const where = c.card.address_text || c.speechLoc?.name;
+  if (c.aiPhase === 'confirm') {
+    if (/^(ha|xa|to‘g‘ri|tog'ri|to'g'ri|albatta|да|верно|правильно|точно)/i.test(last.trim())) {
+      aiSay(c, ru ? 'Спасибо. Передаю вызов оператору, данные уже у него на экране.' : 'Rahmat. Chaqiruvni operatorga o‘tkazyapman, ma’lumotlar uning ekranida.');
+      return handOff(c, 'Адрес подтверждён звонящим');
+    }
+    c.aiPhase = 'collect'; c.addressRejected = true;
+    return aiSay(c, ru ? 'Тогда назовите, пожалуйста, точный адрес или ориентир рядом.' : 'Unda aniq manzilni yoki yaqindagi mo‘ljalni ayting.');
   }
-  aiSay(c, c.card.next_question_caller_lang || (ru ? c.card.next_question_ru : 'Aniq manzilingizni ayting.'));
+  if (c.card.category === 'other' && c.aiTurns < 2 && !c.card.is_emergency) {
+    return aiSay(c, ru ? 'Расскажите коротко, что случилось?' : 'Qisqacha ayting, nima bo‘ldi?');
+  }
+  if (!where || (c.addressRejected && c.aiTurns < 4 && !c.addressRetold)) {
+    if (c.addressRejected && where) c.addressRetold = true;
+    else if (c.aiTurns < 4) return aiSay(c, ru ? 'Где вы находитесь? Назовите район, улицу или ориентир.' : 'Qayerdasiz? Tuman, ko‘cha yoki mo‘ljalni ayting.');
+  }
+  if (where && c.aiPhase !== 'confirm') {
+    c.aiPhase = 'confirm';
+    return aiSay(c, ru ? `Я правильно понял: ${where}?` : `To‘g‘ri tushundimmi: ${where}?`);
+  }
+  aiSay(c, ru ? 'Передаю вызов оператору.' : 'Chaqiruvni operatorga o‘tkazyapman.');
+  return handOff(c, 'Данные собраны');
 }
 
 function handOff(c, reason) {

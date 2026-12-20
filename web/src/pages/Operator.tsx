@@ -44,7 +44,7 @@ export default function Operator() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-4 border-b border-white/10 bg-ink-900 px-4 py-2.5">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-white/10 bg-ink-900 px-4 py-2.5">
         <div className="flex items-center gap-2.5">
           <span className="grid size-9 place-items-center rounded-lg bg-rose-500/15 text-rose-400"><Activity size={20} /></span>
           <div className="leading-tight">
@@ -61,9 +61,9 @@ export default function Operator() {
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2 text-xs">
+        <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">
           {[['В очереди', kpi.queue, 'text-rose-300'], ['У ИИ', kpi.ai, 'text-violet-300'], ['На линии', kpi.active, 'text-cyan-300'], ['События', kpi.incidents, 'text-amber-300']].map(([l, v, cls]) => (
-            <div key={l as string} className="whitespace-nowrap rounded-lg bg-ink-800 px-2.5 py-1.5 ring-1 ring-white/5">
+            <div key={l as string} className="hidden whitespace-nowrap rounded-lg xl:block bg-ink-800 px-2.5 py-1.5 ring-1 ring-white/5">
               <span className="text-slate-400">{l}</span> <span className={`font-mono text-sm font-medium ${cls}`}>{v}</span>
             </div>
           ))}
@@ -96,7 +96,7 @@ export default function Operator() {
 
       <main className="min-h-0 flex-1">
         {view === 'console' && (
-          <div className="grid h-full grid-cols-[290px_minmax(0,1fr)_440px]">
+          <div className="grid h-full grid-cols-[240px_minmax(0,1fr)_380px] 2xl:grid-cols-[290px_minmax(0,1fr)_440px]">
             <aside className="min-h-0 border-r border-white/10 bg-ink-900"><CallList calls={calls} selected={selected} onSelect={setSelected} /></aside>
             <section className="min-h-0 bg-ink-950">
               {current ? <CallPanel call={current} send={send} /> : (

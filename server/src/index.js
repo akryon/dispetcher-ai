@@ -8,6 +8,7 @@ import * as store from './store.js';
 import { SCRIPTS, playScript, seedBackground } from './demo.js';
 import { aiEnabled } from './extract.js';
 import { createSttSession, sttEnabled } from './stt.js';
+import { synthesize, ttsEnabled } from './tts.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -23,7 +24,7 @@ app.use((req, res, next) => {
   next();
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true, ai: aiEnabled(), stt: sttEnabled() }));
+app.get('/api/health', (req, res) => res.json({ ok: true, ai: aiEnabled(), stt: sttEnabled(), tts: ttsEnabled() }));
 app.get('/api/scripts', (req, res) => res.json(SCRIPTS.map(({ id, label, lang }) => ({ id, label, lang }))));
 app.get('/api/audit/verify', (req, res) => res.json(store.verifyAudit()));
 
@@ -48,10 +49,17 @@ wss.on('connection', (ws, req) => {
     send({ type: 'snapshot', data: store.snapshot(), ai: aiEnabled(), stt: sttEnabled() });
     unsub = store.subscribe((snap) => send({ type: 'snapshot', data: snap, ai: aiEnabled(), stt: sttEnabled() }));
   } else {
-    unsub = store.subscribe(() => {
+    const u1 = store.subscribe(() => {
       const c = myCallId && store.byId(myCallId);
       if (c) send({ type: 'call', data: { id: c.id, status: c.status, transcript: c.transcript } });
     });
+    // Голос ИИ-помощника: синтезируем и отправляем на телефон звонящего
+    const u2 = store.onAiSay(async (callId, text) => {
+      if (callId !== myCallId || !ttsEnabled()) return;
+      const audio = await synthesize(text);
+      if (audio) send({ type: 'audio', mime: 'audio/mpeg', data: audio });
+    });
+    unsub = () => { u1(); u2(); };
   }
 
   ws.on('message', (raw, isBinary) => {
