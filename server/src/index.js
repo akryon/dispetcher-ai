@@ -82,7 +82,7 @@ wss.on('connection', (ws, req) => {
           stt = createSttSession({
             lang: call.lang,
             onFinal: (text) => store.addLine(call.id, 'caller', text),
-            onPartial: (text) => send({ type: 'partial', text }),
+            onPartial: (text) => { send({ type: 'partial', text }); store.setPartial(call.id, text); },
             onError: (e) => send({ type: 'stt.error', message: String(e) }),
           });
         }

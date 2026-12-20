@@ -42,6 +42,7 @@ export type Call = {
   incidentId: string | null
   zoneId?: string
   flags: string[]
+  partial?: string
 }
 
 export type Incident = {

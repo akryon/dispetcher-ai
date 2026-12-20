@@ -202,6 +202,7 @@ export function answerCall(id, by = 'operator') {
 export function addLine(id, role, text) {
   const c = byId(id); if (!c || !text?.trim()) return;
   c.transcript.push({ role, text: text.trim(), t: Date.now() });
+  if (role === 'caller') c.partial = '';
   emit();
   if (role === 'caller') {
     if (c.status === 'ai') {
@@ -282,6 +283,13 @@ export function setGps(id, gps) {
   if (zone && !c.zoneId) { c.zoneId = zone.id; c.flags.push(`Звонок из зоны: ${zone.title}`); }
   if (c.speechLoc) { const d = Math.round(distanceM(c.gps, c.speechLoc)); c.locCheck = { distance: d, status: d < 1500 ? 'match' : 'mismatch' }; }
   emit();
+}
+
+let partialEmit = 0;
+export function setPartial(id, text) {
+  const c = byId(id); if (!c) return;
+  c.partial = text;
+  if (Date.now() - partialEmit > 200) { partialEmit = Date.now(); emit(); }
 }
 
 export function editCard(id, patch, by = 'operator') {

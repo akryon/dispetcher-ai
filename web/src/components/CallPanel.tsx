@@ -9,7 +9,7 @@ export default function CallPanel({ call, send }: { call: Call; send: (m: Record
   const now = useNow()
   const [text, setText] = useState('')
   const box = useRef<HTMLDivElement>(null)
-  useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight, behavior: 'smooth' }) }, [call.transcript.length])
+  useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight, behavior: 'smooth' }) }, [call.transcript.length, call.partial])
 
   const say = (t: string) => { if (t.trim()) { send({ type: 'operator.say', id: call.id, text: t }); setText('') } }
   const q = call.card ? (call.lang === 'ru' ? call.card.next_question_ru : call.card.next_question_caller_lang || call.card.next_question_ru) : null
@@ -59,6 +59,14 @@ export default function CallPanel({ call, send }: { call: Call; send: (m: Record
             </div>
           )
         })}
+        {call.partial && live && (
+          <div className="flex gap-2.5">
+            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-rose-500/15 text-rose-300"><User size={14} /></span>
+            <div className="max-w-[78%] rounded-2xl bg-ink-800/60 px-3.5 py-2 text-[15px] italic text-slate-300 ring-1 ring-dashed ring-white/10">
+              <div className="mb-0.5 text-[11px] not-italic text-slate-500">Говорит…</div>{call.partial}
+            </div>
+          </div>
+        )}
       </div>
 
       {live && (
