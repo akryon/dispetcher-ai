@@ -14,7 +14,7 @@ const danger: Q = { q: 'Опасность на месте', got: (c) => c.dange
 
 const PROTOCOL: Record<string, Q[]> = {
   medical: [addr, conscious, breathing, age, victims],
-  fire: [addr, { q: 'Остались ли люди внутри', got: (c) => c.danger_signals?.find((d) => /внутри|люд|odam/i.test(d)) }, { q: 'Что горит', got: (c) => c.summary && /гор|yon/i.test(c.summary) ? c.title : false }, victims, danger],
+  fire: [addr, { q: 'Остались ли люди внутри', got: (c) => c.danger_signals?.find((d) => /внутри|люд|odam/i.test(d)) }, { q: 'Что горит', got: (c) => /пожар|гор|yon/i.test(c.title + c.summary) ? c.title.replace(/^Пожар( в )?/i, '') || c.title : false }, victims, danger],
   traffic: [addr, victims, conscious, { q: 'Зажатые в машине', got: (c) => c.danger_signals?.find((d) => /зажат|qisil/i.test(d)) }, danger],
   violent: [addr, weapon, victims, { q: 'Нападавший рядом', got: (c) => c.danger_signals?.find((d) => /рядом|нападав|скрыл/i.test(d)) }, danger],
   domestic: [addr, weapon, victims, { q: 'Есть ли дети', got: (c) => c.danger_signals?.find((d) => /дет|bola/i.test(d)) }],

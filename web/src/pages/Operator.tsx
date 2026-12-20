@@ -63,7 +63,7 @@ function Console({ token, logout }: { token: string; logout: () => void }) {
     const next = [...calls].reverse().find((c) => c.status === 'ringing' || c.status === 'ai' || c.status === 'active')
     if (next && next.id !== selected) setSelected(next.id)
     // Без живых вызовов показываем последний обработанный, чтобы пульт не был пустым
-    else if (!next && !current && calls.length) setSelected(([...calls].reverse().find((c) => c.incidentId && c.card?.priority === 1) ?? calls.at(-1)!).id)
+    else if (!next && !current && calls.length) setSelected(([...calls].reverse().find((c) => c.incidentId && !c.duplicateOf && c.card?.priority === 1) ?? calls.at(-1)!).id)
   }, [calls.map((c) => c.id + c.status).join()]) // eslint-disable-line
 
   const kpi = useMemo(() => ({
