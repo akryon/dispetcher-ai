@@ -13,7 +13,7 @@ function log(event, extra = {}) {
 
 // Потоковое распознавание речи: браузер шлёт PCM 16 кГц моно, сервер пересылает в ElevenLabs.
 // Ключ API никогда не уходит в браузер.
-export function createSttSession({ lang = 'uz', onFinal, onPartial, onError, accurate = process.env.STT_ACCURATE !== 'off' }) {
+export function createSttSession({ lang = 'uz', onFinal, onPartial, onError, accurate = process.env.STT_ACCURATE === 'on' }) {
   const params = new URLSearchParams({
     model_id: MODEL,
     audio_format: 'pcm_16000',
@@ -73,7 +73,7 @@ export function createSttSession({ lang = 'uz', onFinal, onPartial, onError, acc
       partial = ''; forced = false;
       const pcm = Buffer.concat(utter); utter = []; utterBytes = 0;
       if (!m.text?.trim()) return;
-      log('committed', { chars: m.text.length });
+      log('committed', { chars: m.text.length, ...levels(pcm) });
       if (!accurate || pcm.length < 3200) return onFinal?.(m.text.trim());
       const t0 = Date.now();
       transcribeAccurate(pcm, lang).then((text) => {
@@ -126,4 +126,16 @@ export async function transcribeAccurate(audio, lang = 'uz', { wav = true, mime 
     const data = await res.json();
     return data.text || null;
   } catch (e) { log('accurate_error', { error: e.message }); return null; }
+}
+
+// Уровень звука фразы: длительность, средняя громкость, пик, доля перегруза и тишины
+function levels(pcm) {
+  const n = Math.floor(pcm.length / 2);
+  if (!n) return {};
+  let sum = 0, peak = 0, clip = 0, quiet = 0;
+  for (let i = 0; i < n; i++) {
+    const v = Math.abs(pcm.readInt16LE(i * 2)) / 32768;
+    sum += v * v; if (v > peak) peak = v; if (v > 0.98) clip++; if (v < 0.01) quiet++;
+  }
+  return { sec: +(n / 16000).toFixed(1), rms: +Math.sqrt(sum / n).toFixed(3), peak: +peak.toFixed(2), clipPct: +(100 * clip / n).toFixed(1), silentPct: Math.round(100 * quiet / n) };
 }

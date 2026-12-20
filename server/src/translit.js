@@ -6,7 +6,12 @@ const MAP = {
 };
 const VOWELS = 'аеёиоуэюяўАЕЁИОУЭЮЯЎ';
 
+// Узбекская речь иногда записывается турецкой орфографией («Köşede» вместо «Ko‘chada»)
+const TR = { ş: 'sh', Ş: 'Sh', ç: 'ch', Ç: 'Ch', ı: 'i', İ: 'I', ö: 'o‘', Ö: 'O‘', ü: 'u', Ü: 'U', ğ: 'g‘', Ğ: 'G‘', â: 'a', û: 'u' };
+export function trToUz(text) { return String(text).replace(/[şŞçÇıİöÖüÜğĞâû]/g, (c) => TR[c]); }
+
 export function uzCyrToLat(text) {
+  text = trToUz(text);
   if (!/[а-яёўқғҳ]/i.test(text)) return text;
   let out = '';
   for (let i = 0; i < text.length; i++) {
