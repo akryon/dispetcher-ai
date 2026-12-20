@@ -15,7 +15,7 @@ export function snapshot() {
   return {
     calls: state.calls.slice(-60),
     incidents: state.incidents.slice(-100),
-    audit: state.audit.slice(-40),
+    audit: state.audit.slice(-80),
     security: state.security.slice(-30),
     zones: state.zones,
     settings,
@@ -24,9 +24,9 @@ export function snapshot() {
 }
 
 // ---------- Журнал действий с хеш-цепочкой (нельзя незаметно изменить запись) ----------
-export function audit(actor, action, details = {}) {
+export function audit(actor, action, details = {}, t = Date.now()) {
   const prev = state.audit.at(-1)?.hash ?? 'GENESIS';
-  const entry = { i: state.audit.length, t: Date.now(), actor, action, details };
+  const entry = { i: state.audit.length, t, actor, action, details };
   entry.hash = crypto.createHash('sha256').update(prev + JSON.stringify(entry)).digest('hex');
   entry.prev = prev;
   state.audit.push(entry);

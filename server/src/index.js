@@ -5,7 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import * as store from './store.js';
-import { SCRIPTS, playScript, seedBackground } from './demo.js';
+import { SCRIPTS, playScript } from './demo.js';
+import { seedShift } from './seed.js';
 import { aiEnabled } from './extract.js';
 import { createSttSession, sttEnabled, sttLog, transcribeAccurate } from './stt.js';
 import { synthesize, synthesizePcm, ttsEnabled } from './tts.js';
@@ -185,7 +186,7 @@ function sanitizePatch(p = {}) {
 process.on('uncaughtException', (e) => console.error('[uncaught]', e));
 process.on('unhandledRejection', (e) => console.error('[unhandled]', e));
 
-seedBackground();
+seedShift();
 // Заранее озвучиваем типовые фразы, чтобы ИИ отвечал без задержки
 if (ttsEnabled()) (async () => { for (const t of store.allPhrases()) await synthesize(spoken(t, /[а-я]/i.test(t) ? 'ru' : 'uz')); console.log('[tts] фразы озвучены заранее'); })();
 store.audit('system', 'server.started', { ai: aiEnabled(), stt: sttEnabled() });
