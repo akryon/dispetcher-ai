@@ -6,7 +6,8 @@ const yn = (v?: string) => (v === 'yes' ? 'да' : v === 'no' ? 'нет' : '—'
 
 export default function CardPanel({ call, send }: { call: Call; send: (m: Record<string, unknown>) => void }) {
   const c = call.card
-  const done = call.status === 'confirmed' || call.status === 'closed'
+  // Карточку можно передать службам, даже если звонящий уже положил трубку
+  const done = call.status === 'confirmed' || Boolean(call.incidentId) || (call.status === 'closed' && call.card?.category === 'info')
   const edit = (patch: Record<string, unknown>) => send({ type: 'card.edit', id: call.id, patch })
 
   if (!c) return (
@@ -97,6 +98,9 @@ export default function CardPanel({ call, send }: { call: Call; send: (m: Record
         </div>
       )}
 
+      {!done && call.status === 'closed' && (
+        <p className="flex items-center gap-1.5 text-xs text-amber-300"><AlertTriangle size={13} />Звонящий положил трубку. Проверьте карточку и передайте службам.</p>
+      )}
       {!done ? (
         <button onClick={() => send({ type: 'call.confirm', id: call.id })} disabled={c.category === 'info'}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-rose-500 py-3 text-base font-medium text-white hover:bg-rose-400 disabled:opacity-40">
@@ -104,7 +108,7 @@ export default function CardPanel({ call, send }: { call: Call; send: (m: Record
         </button>
       ) : (
         <div className="flex items-center justify-center gap-2 rounded-xl bg-emerald-500/10 py-3 text-sm text-emerald-200 ring-1 ring-emerald-400/30">
-          <CheckCircle2 size={17} />{call.incidentId ? `Передано: ${call.incidentId}` : 'Звонок завершён'}
+          <CheckCircle2 size={17} />{call.incidentId ? `Передано службам: ${call.incidentId}` : 'Справка дана, звонок завершён'}
         </div>
       )}
       {c.category === 'info' && !done && <p className="flex items-center gap-1.5 text-xs text-slate-400"><AlertTriangle size={13} />Справочный звонок, выезд не требуется</p>}

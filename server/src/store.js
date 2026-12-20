@@ -133,7 +133,14 @@ function aiFirstLineTurn(c) {
   const zone = c.zoneId && state.zones.find((z) => z.id === c.zoneId);
   c.aiTurns = (c.aiTurns || 0) + 1;
 
-  if (DANGER.test(last) || (c.card.priority === 1 && !zone) || /(gaz hidi|запах газа|yong‘in|пожар)/i.test(last)) {
+  const urgent = DANGER.test(last) || (c.card.priority === 1 && !zone) || /(gaz hidi|запах газа|yong‘in|yonyapti|пожар|горит)/i.test(last);
+  const hasAddress = Boolean(c.card.address_text || c.card.place?.label || c.speechLoc);
+  if (urgent && !zone) {
+    // При угрозе жизни — один быстрый вопрос про адрес (без него службы не доедут), затем сразу к человеку
+    if (!hasAddress && !c.urgentAsked && !/operator|оператор/i.test(last)) {
+      c.urgentAsked = true;
+      return aiSay(c, L === 'ru' ? 'Понял. Быстро назовите адрес!' : 'Tushundim. Tezda manzilni ayting!');
+    }
     aiSay(c, P('connectNow'));
     return handOff(c, 'Сигнал опасности');
   }
