@@ -76,7 +76,7 @@ export function createCall({ source = 'demo', phone, lang = 'uz', gps = null, la
   return call;
 }
 
-export const settings = { aiFirstLine: false };
+export const settings = { aiFirstLine: process.env.AI_FIRST_LINE !== 'false' };
 
 // Короткие разговорные фразы. Озвучиваются заранее при запуске сервера, чтобы звучали мгновенно.
 export const PHRASES = {
