@@ -1,56 +1,56 @@
-import { Bot, Headset, PhoneIncoming, Check } from 'lucide-react'
+import { Bot, Headset, PhoneIncoming } from 'lucide-react'
 import type { Call } from '../lib/types'
 import { CATEGORY } from '../lib/types'
 import { fmtDur, fmtTime, useNow } from '../lib/live'
 
+// Очередь живёт в «рамке» интерфейса (30%): тёмно-синий фон, светлый текст
 const GROUPS: { key: string; title: string; match: (c: Call) => boolean }[] = [
   { key: 'in', title: 'Ждут оператора', match: (c) => c.status === 'ringing' },
-  { key: 'ai', title: 'Говорит ИИ-линия', match: (c) => c.status === 'ai' },
+  { key: 'ai', title: 'Говорит ИИ', match: (c) => c.status === 'ai' },
   { key: 'act', title: 'На линии', match: (c) => c.status === 'active' },
-  { key: 'done', title: 'Завершены', match: (c) => c.status === 'confirmed' || c.status === 'closed' },
+  { key: 'done', title: 'Обработаны', match: (c) => c.status === 'confirmed' || c.status === 'closed' },
 ]
-const pColor = (p?: number) => (p === 1 ? 'var(--color-p1)' : p === 2 ? 'var(--color-p2)' : p === 3 ? 'var(--color-p3)' : 'transparent')
+const pColor = (p?: number) => (p === 1 ? 'var(--c-p1)' : p === 2 ? 'var(--c-p2)' : 'var(--c-nav-muted)')
 
 export default function CallList({ calls, selected, onSelect }: { calls: Call[]; selected: string | null; onSelect: (id: string) => void }) {
   const now = useNow()
   const sorted = [...calls].reverse()
+  const live = sorted.filter((c) => c.status !== 'confirmed' && c.status !== 'closed')
   return (
-    <div className="h-full overflow-y-auto pb-4">
+    <div className="h-full overflow-y-auto px-3 pb-3">
+      {live.length === 0 && (
+        <div className="mt-3 rounded-lg border border-dashed border-nav-line px-3 py-4 text-center">
+          <div className="text-[13px] text-nav-fg">Новых вызовов нет</div>
+          <div className="mt-0.5 text-xs text-nav-muted">Новый звонок появится здесь</div>
+        </div>
+      )}
       {GROUPS.map((g) => {
-        const items = sorted.filter(g.match).slice(0, g.key === 'done' ? 15 : 40)
-        if (g.key !== 'in' && items.length === 0) return null
+        const items = sorted.filter(g.match).slice(0, g.key === 'done' ? 12 : 40)
+        if (!items.length) return null
+        const isLive = g.key !== 'done'
         return (
-          <section key={g.key}>
-            <h3 className="sticky top-0 z-10 flex h-8 items-center justify-between bg-panel/95 px-4 backdrop-blur">
-              <span className="label">{g.title}</span>
-              <span className="num text-[11px] text-fg-faint">{items.length}</span>
+          <section key={g.key} className="mt-4">
+            <h3 className="mb-1.5 flex items-center justify-between px-2 text-xs text-nav-muted">
+              <span>{g.title}</span><span className="num">{items.length}</span>
             </h3>
-            {items.length === 0 && <p className="px-4 pb-3 text-[13px] text-fg-faint">Очередь пуста</p>}
-            <ul>
+            <ul className="space-y-0.5">
               {items.map((c) => {
                 const cat = c.card ? CATEGORY[c.card.category] : null
-                const live = c.status !== 'confirmed' && c.status !== 'closed'
                 const sel = selected === c.id
                 return (
                   <li key={c.id}>
                     <button onClick={() => onSelect(c.id)} aria-current={sel}
-                      className={`relative flex w-full items-start gap-3 px-4 py-2.5 text-left transition-colors ${sel ? 'bg-hover' : 'hover:bg-raised'}`}>
-                      {/* полоса приоритета слева: видно издалека */}
-                      <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-r" style={{ background: pColor(c.card?.priority) }} />
-                      <span className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full ${c.status === 'ringing' ? 'ringing bg-p1/15 text-p1' : c.status === 'ai' ? 'bg-ai/12 text-ai' : c.status === 'active' ? 'bg-info/12 text-info' : 'text-fg-faint'}`}>
-                        {c.status === 'ringing' ? <PhoneIncoming size={13} /> : c.status === 'ai' ? <Bot size={13} /> : c.status === 'active' ? <Headset size={13} /> : <Check size={13} />}
-                      </span>
+                      className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors ${sel ? 'bg-nav-2' : 'hover:bg-nav-2/60'}`}>
+                      {isLive ? (
+                        <span className={`grid size-7 shrink-0 place-items-center rounded-full ${c.status === 'ringing' ? 'ringing bg-accent text-white' : c.status === 'ai' ? 'bg-ai/25 text-nav-fg' : 'bg-white/10 text-nav-fg'}`}>
+                          {c.status === 'ringing' ? <PhoneIncoming size={13} /> : c.status === 'ai' ? <Bot size={13} /> : <Headset size={13} />}
+                        </span>
+                      ) : <span className="mx-[11px] size-1.5 shrink-0 rounded-full" style={{ background: pColor(c.card?.priority) }} />}
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-baseline justify-between gap-2">
-                          <span className={`truncate text-[13px] font-medium ${live ? 'text-fg' : 'text-fg-muted'}`}>{c.card?.title || (cat ? cat.ru : 'Идёт анализ…')}</span>
-                          <span className={`num shrink-0 text-[11px] ${live ? 'text-fg-muted' : 'text-fg-faint'}`}>{live ? fmtDur(now - c.startedAt) : fmtTime(c.startedAt)}</span>
-                        </span>
-                        <span className="mt-0.5 flex items-center gap-1.5 text-xs text-fg-faint">
-                          <span className="num">№{c.id}</span>
-                          <span>·</span>
-                          <span className="truncate">{c.speechLoc?.name || c.card?.address_text || (c.lang === 'ru' ? 'рус' : 'oʻzb')}</span>
-                        </span>
+                        <span className={`block truncate text-[13px] ${sel || isLive ? 'font-medium text-nav-fg' : 'text-nav-fg/85'}`}>{c.card?.title || (cat ? cat.ru : 'Идёт анализ…')}</span>
+                        <span className="block truncate text-xs text-nav-muted">{c.speechLoc?.district || c.card?.district || c.speechLoc?.name || (c.lang === 'ru' ? 'русский' : 'oʻzbekcha')}</span>
                       </span>
+                      <span className="num shrink-0 self-start pt-0.5 text-[11px] text-nav-muted">{isLive ? fmtDur(now - c.startedAt) : fmtTime(c.startedAt)}</span>
                     </button>
                   </li>
                 )

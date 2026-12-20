@@ -17,6 +17,12 @@
   --color-fg: var(--c-fg);
   --color-fg-muted: var(--c-fg-muted);
   --color-fg-faint: var(--c-fg-faint);
+  --color-nav: var(--c-nav);
+  --color-nav-2: var(--c-nav-2);
+  --color-nav-line: var(--c-nav-line);
+  --color-nav-fg: var(--c-nav-fg);
+  --color-nav-muted: var(--c-nav-muted);
+  --color-accent: var(--c-accent);
   --color-p1: var(--c-p1);
   --color-p2: var(--c-p2);
   --color-p3: var(--c-p3);
@@ -26,47 +32,60 @@
   --color-bar: var(--c-bar);
 }
 
-/* Тёмная тема: светлый графит, панели заметно отделены от фона */
+/* 60 / 30 / 10
+   60% — тёплый светлый фон и белые карточки (рабочая зона)
+   30% — глубокий синий: шапка и очередь (рамка интерфейса)
+   10% — коралловый «112»: главное действие, живой вызов, угроза жизни */
 :root {
-  color-scheme: dark;
-  --c-canvas: #16181c;
-  --c-panel: #1d2025;
-  --c-raised: #262a30;
-  --c-hover: #2d3239;
-  --c-line: rgb(255 255 255 / 0.08);
-  --c-line-strong: rgb(255 255 255 / 0.15);
-  --c-fg: #eceef1;
-  --c-fg-muted: #aab0b7;
-  --c-fg-faint: #7c838b;
-  --c-p1: #f25c64;
-  --c-p2: #f2ad45;
-  --c-p3: #8f98a3;
-  --c-ai: #44d3c0;
-  --c-ok: #52d49a;
-  --c-info: #74aeff;
-  --c-bar: #454b54;
-  --c-marker-ring: #16181c;
-}
-/* Светлая тема: для дневного зала и проектора */
-:root[data-theme='light'] {
   color-scheme: light;
-  --c-canvas: #eceef1;
+  --c-canvas: #f3f1ec;
   --c-panel: #ffffff;
-  --c-raised: #f3f4f6;
-  --c-hover: #e7e9ed;
-  --c-line: rgb(16 22 30 / 0.09);
-  --c-line-strong: rgb(16 22 30 / 0.17);
-  --c-fg: #14181d;
-  --c-fg-muted: #4a515a;
-  --c-fg-faint: #7f868f;
-  --c-p1: #d9363f;
-  --c-p2: #c47a0c;
-  --c-p3: #6e7782;
-  --c-ai: #0c9886;
-  --c-ok: #16935b;
-  --c-info: #2d6bd4;
-  --c-bar: #c9cdd3;
-  --c-marker-ring: #ffffff;
+  --c-raised: #f7f6f2;
+  --c-hover: #efede7;
+  --c-line: rgb(27 34 48 / 0.08);
+  --c-line-strong: rgb(27 34 48 / 0.15);
+  --c-fg: #1b2230;
+  --c-fg-muted: #555d6c;
+  --c-fg-faint: #8a909c;
+  --c-nav: #1e2a3d;
+  --c-nav-2: #2a3851;
+  --c-nav-line: rgb(255 255 255 / 0.08);
+  --c-nav-fg: #eef1f6;
+  --c-nav-muted: #9ba7b9;
+  --c-accent: #e4543f;
+  --c-p1: #e4543f;
+  --c-p2: #d48a1c;
+  --c-p3: #8a909c;
+  --c-ai: #2b8f86;
+  --c-ok: #2e9a68;
+  --c-info: #3a6cd4;
+  --c-bar: #d8d5cd;
+}
+/* Ночная смена: те же пропорции, приглушённо */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --c-canvas: #191e27;
+  --c-panel: #222834;
+  --c-raised: #29303d;
+  --c-hover: #303846;
+  --c-line: rgb(255 255 255 / 0.07);
+  --c-line-strong: rgb(255 255 255 / 0.13);
+  --c-fg: #e9edf3;
+  --c-fg-muted: #a9b1be;
+  --c-fg-faint: #7d8592;
+  --c-nav: #11161f;
+  --c-nav-2: #1c2330;
+  --c-nav-line: rgb(255 255 255 / 0.07);
+  --c-nav-fg: #e9edf3;
+  --c-nav-muted: #8592a6;
+  --c-accent: #f0624c;
+  --c-p1: #f0624c;
+  --c-p2: #e9a23c;
+  --c-p3: #8a93a1;
+  --c-ai: #4cc3b5;
+  --c-ok: #4fc98f;
+  --c-info: #6d9bff;
+  --c-bar: #3a4352;
 }
 
 html, body, #root { height: 100%; }
@@ -80,7 +99,8 @@ body {
 ::selection { background: color-mix(in srgb, var(--c-info) 35%, transparent); }
 
 /* Микро-подписи как на пультах: мелко, заглавными, с разрядкой */
-.label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-fg-faint); font-weight: 500; }
+.label { font-size: 12px; color: var(--color-fg-faint); font-weight: 500; }
+.caps { font-size: 11px; letter-spacing: 0.07em; text-transform: uppercase; font-weight: 600; }
 .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 
 /* Тонкие полосы прокрутки */

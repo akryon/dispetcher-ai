@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 
 export type Theme = 'dark' | 'light'
-const KEY = 'dispetcher.theme'
-const read = (): Theme => { try { return localStorage.getItem(KEY) === 'light' ? 'light' : 'dark' } catch { return 'dark' } }
+const KEY = 'dispetcher.theme.v2'
+const read = (): Theme => { try { return localStorage.getItem(KEY) === 'dark' ? 'dark' : 'light' } catch { return 'light' } }
 const apply = (t: Theme) => { document.documentElement.dataset.theme = t }
 apply(read())
 

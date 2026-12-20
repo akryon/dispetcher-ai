@@ -18,9 +18,9 @@ export function Panel({ title, right, children, className = '', bodyClass = '' }
 
 type Tone = 'default' | 'primary' | 'danger' | 'ghost' | 'ai'
 const TONE: Record<Tone, string> = {
-  default: 'bg-raised text-fg ring-1 ring-line-strong hover:bg-hover',
-  primary: 'bg-fg text-canvas hover:opacity-90',
-  danger: 'bg-p1 text-white hover:brightness-110',
+  default: 'bg-panel text-fg ring-1 ring-line-strong hover:bg-hover',
+  primary: 'bg-nav text-nav-fg hover:bg-nav-2',
+  danger: 'bg-accent text-white hover:brightness-105 shadow-[0_6px_16px_-6px_var(--c-accent)]',
   ghost: 'text-fg-muted hover:bg-hover hover:text-fg',
   ai: 'bg-ai/12 text-ai ring-1 ring-ai/35 hover:bg-ai/20',
 }

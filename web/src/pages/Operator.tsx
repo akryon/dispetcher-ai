@@ -21,8 +21,8 @@ function Logo() {
   return (
     <div className="flex items-center gap-2.5">
       {/* знак: «112» в рамке, как маркировка на пульте */}
-      <span className="num grid h-6 place-items-center rounded-[4px] border border-p1/60 px-1.5 text-[11px] font-semibold leading-none text-p1">112</span>
-      <span className="whitespace-nowrap text-[15px] font-semibold tracking-tight">Dispetcher<span className="text-fg-faint"> AI</span></span>
+      <span className="num grid h-7 place-items-center rounded-lg bg-accent px-2 text-[12px] font-bold leading-none text-white">112</span>
+      <span className="whitespace-nowrap text-[15px] font-semibold tracking-tight">Dispetcher <span className="font-normal text-nav-muted">AI</span></span>
     </div>
   )
 }
@@ -81,44 +81,41 @@ function Console({ token, logout }: { token: string; logout: () => void }) {
     </div>
   )
 
+  const navBtn = 'flex h-9 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-[13px] text-nav-fg/90 transition-colors hover:bg-nav-2'
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-4 xl:gap-6 border-b border-line bg-panel pl-4 pr-3">
+    <div className="flex h-full flex-col bg-canvas">
+      {/* Шапка — часть «рамки» (30%) */}
+      <header className="flex h-14 shrink-0 items-center gap-4 bg-nav pl-5 pr-3 text-nav-fg xl:gap-6">
         <Logo />
-        <nav className="flex h-full items-stretch gap-1" aria-label="Разделы">
+        <nav className="flex items-center gap-1 rounded-xl bg-white/5 p-1" aria-label="Разделы">
           {VIEWS.map(([k, label]) => (
             <button key={k} onClick={() => setView(k)} aria-current={view === k ? 'page' : undefined}
-              className={`relative flex items-center gap-1.5 whitespace-nowrap px-2.5 text-[13px] transition-colors ${view === k ? 'text-fg' : 'text-fg-faint hover:text-fg-muted'}`}>
+              className={`flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] transition-colors ${view === k ? 'bg-panel font-medium text-fg shadow-sm' : 'text-nav-muted hover:text-nav-fg'}`}>
               {label}
-              {k === 'security' && snap.security.length > 0 && <span className="num rounded bg-p1/15 px-1 text-[10px] text-p1">{snap.security.length}</span>}
-              {view === k && <span className="absolute inset-x-2 -bottom-px h-[2px] rounded-full bg-fg" />}
+              {k === 'security' && snap.security.length > 0 && <span className="num rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-4 text-white">{snap.security.length}</span>}
             </button>
           ))}
         </nav>
 
-        {/* Состояние линии: компактной строкой, как табло */}
-        <dl className="ml-auto hidden items-center gap-4 whitespace-nowrap text-xs xl:flex">
-          {([['Ждут', kpi.queue, kpi.queue ? 'text-p1' : ''], ['ИИ', kpi.ai, kpi.ai ? 'text-ai' : ''], ['Линия', kpi.active, ''], ['Событий', kpi.incidents, '']] as const).map(([k, v, cls]) => (
-            <div key={k} className="flex items-baseline gap-1.5"><dt className="text-fg-faint">{k}</dt><dd className={`num text-sm font-medium ${cls || 'text-fg'}`}>{v}</dd></div>
+        <div className="ml-auto hidden items-center gap-4 text-[13px] xl:flex">
+          {([['ждут', kpi.queue, kpi.queue > 0], ['у ИИ', kpi.ai, false], ['на линии', kpi.active, false]] as const).map(([k, v, hot]) => (
+            <span key={k} className="flex items-baseline gap-1.5 whitespace-nowrap text-nav-muted"><span className={`num text-base font-semibold ${hot ? 'text-accent' : 'text-nav-fg'}`}>{v}</span>{k}</span>
           ))}
-          <span className="hidden h-4 w-px bg-line-strong 2xl:block" />
-          <span className="num hidden text-sm text-fg-muted 2xl:block">{fmtClock(now)}</span>
-        </dl>
+          <span className="num hidden text-nav-muted 2xl:block">{fmtClock(now)}</span>
+        </div>
 
-        <div className="flex items-center gap-2">
-          <button role="switch" aria-checked={snap.settings.aiFirstLine} onClick={() => send({ type: 'settings', aiFirstLine: !snap.settings.aiFirstLine })}
-            className="ml-auto flex h-8 items-center gap-2 whitespace-nowrap rounded-md px-2.5 xl:ml-0 text-[13px] text-fg-muted ring-1 ring-line-strong transition-colors hover:bg-hover hover:text-fg" title="ИИ отвечает первым, пока операторы заняты">
-            <span className={`relative h-4 w-7 rounded-full transition-colors ${snap.settings.aiFirstLine ? 'bg-ai' : 'bg-fg-faint/40'}`}>
-              <span className={`absolute top-0.5 size-3 rounded-full bg-canvas transition-[left] ${snap.settings.aiFirstLine ? 'left-3.5' : 'left-0.5'}`} />
+        <div className="ml-auto flex items-center gap-1 xl:ml-0">
+          <button role="switch" aria-checked={snap.settings.aiFirstLine} onClick={() => send({ type: 'settings', aiFirstLine: !snap.settings.aiFirstLine })} className={navBtn} title="ИИ отвечает первым, когда операторы заняты">
+            <span className={`relative h-[18px] w-8 rounded-full transition-colors ${snap.settings.aiFirstLine ? 'bg-ai' : 'bg-white/20'}`}>
+              <span className={`absolute top-[3px] size-3 rounded-full bg-white transition-[left] ${snap.settings.aiFirstLine ? 'left-[17px]' : 'left-[3px]'}`} />
             </span>
             ИИ-линия
           </button>
-
           <div className="relative" ref={demoRef}>
-            <Button onClick={() => setDemoOpen((v) => !v)} aria-expanded={demoOpen} aria-haspopup="menu">Демо-вызов<ChevronDown size={13} className="text-fg-faint" /></Button>
+            <button onClick={() => setDemoOpen((v) => !v)} aria-expanded={demoOpen} aria-haspopup="menu" className={navBtn}>Демо<ChevronDown size={14} className="text-nav-muted" /></button>
             {demoOpen && (
-              <div role="menu" className="absolute right-0 z-[1000] mt-1.5 w-80 overflow-hidden rounded-lg border border-line-strong bg-raised py-1 shadow-2xl shadow-black/50">
-                <div className="label px-3 pb-1 pt-2">Сценарии для показа</div>
+              <div role="menu" className="absolute right-0 z-[1000] mt-2 w-80 overflow-hidden rounded-xl bg-panel py-1.5 text-fg shadow-2xl ring-1 ring-line">
+                <div className="px-3 pb-1 pt-1.5 text-xs text-fg-faint">Запустить демо-вызов</div>
                 {scripts.map((s) => (
                   <button role="menuitem" key={s.id} onClick={() => { send({ type: 'demo.play', id: s.id }); setDemoOpen(false); setView('console') }}
                     className="block w-full px-3 py-2 text-left text-[13px] text-fg-muted hover:bg-hover hover:text-fg">{s.label}</button>
@@ -126,34 +123,38 @@ function Console({ token, logout }: { token: string; logout: () => void }) {
               </div>
             )}
           </div>
-
-          <Button tone="primary" onClick={() => setQr(true)}><Smartphone size={14} />Звонок с телефона</Button>
-          <span title={online ? 'Связь с сервером есть' : 'Нет связи с сервером'} className={`ml-1 size-2 rounded-full ${online ? 'bg-ok' : 'bg-p1'}`} />
-          <Button tone="ghost" size="sm" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'} title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}>{theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}</Button>
-          <Button tone="ghost" size="sm" onClick={logout} aria-label="Выйти" title="Выйти"><LogOut size={14} /></Button>
+          <button onClick={() => setQr(true)} className="ml-1 flex h-9 items-center gap-2 whitespace-nowrap rounded-lg bg-accent px-3.5 text-[13px] font-medium text-white hover:brightness-105"><Smartphone size={15} />Позвонить в 112</button>
+          <span className="mx-2 h-5 w-px bg-nav-line" />
+          <span title={online ? 'Связь с сервером есть' : 'Нет связи с сервером'} className={`size-2 rounded-full ${online ? 'bg-ok' : 'bg-accent'}`} />
+          <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className="grid size-9 place-items-center rounded-lg text-nav-muted hover:bg-nav-2 hover:text-nav-fg" aria-label={theme === 'dark' ? 'Дневная тема' : 'Ночная тема'} title={theme === 'dark' ? 'Дневная тема' : 'Ночная тема'}>{theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}</button>
+          <button onClick={logout} className="grid size-9 place-items-center rounded-lg text-nav-muted hover:bg-nav-2 hover:text-nav-fg" aria-label="Выйти" title="Выйти"><LogOut size={16} /></button>
         </div>
       </header>
 
-      {!caps.ai && <div className="border-b border-p2/20 bg-p2/[0.06] px-4 py-1.5 text-center text-xs text-p2">Claude недоступен, карточки заполняются по правилам. Проверьте ANTHROPIC_API_KEY на сервере.</div>}
-      {!online && <div className="border-b border-p1/20 bg-p1/[0.06] px-4 py-1.5 text-center text-xs text-p1">Связь с сервером потеряна, переподключаемся…</div>}
+      {!caps.ai && <div className="bg-p2/10 px-4 py-1.5 text-center text-xs text-p2">Claude недоступен, карточки заполняются по правилам. Проверьте ANTHROPIC_API_KEY.</div>}
+      {!online && <div className="bg-accent/10 px-4 py-1.5 text-center text-xs text-accent">Связь с сервером потеряна, переподключаемся…</div>}
 
       <main className="min-h-0 flex-1">
         {view === 'console' && (
-          <div className="grid h-full grid-cols-[272px_minmax(0,1fr)_380px] 2xl:grid-cols-[300px_minmax(0,1fr)_420px]">
-            <aside className="flex min-h-0 flex-col border-r border-line bg-panel" aria-label="Очередь вызовов">
+          <div className="grid h-full grid-cols-[288px_minmax(0,1fr)_380px] 2xl:grid-cols-[312px_minmax(0,1fr)_420px]">
+            <aside className="flex min-h-0 flex-col bg-nav" aria-label="Очередь вызовов">
               <div className="min-h-0 flex-1"><CallList calls={calls} selected={selected} onSelect={setSelected} /></div>
               <ShiftSummary snap={snap} />
             </aside>
-            <section className="min-h-0 bg-canvas">
+            <section className="min-h-0 p-4 pr-2">
               {current ? <CallPanel call={current} send={send} /> : (
-                <Empty icon={<PhoneCall size={18} />} title="Сейчас нет вызовов" hint="Покажите систему на демо-сценарии или позвоните с телефона по QR-коду."
-                  action={<div className="flex justify-center gap-2"><Button onClick={() => setDemoOpen(true)}>Демо-вызов</Button><Button tone="primary" onClick={() => setQr(true)}><QrCode size={14} />QR-код</Button></div>} />
+                <div className="h-full rounded-2xl bg-panel ring-1 ring-line">
+                  <Empty icon={<PhoneCall size={18} />} title="Сейчас нет вызовов" hint="Покажите систему на демо-вызове или позвоните с телефона по QR-коду."
+                    action={<div className="flex justify-center gap-2"><Button onClick={() => setDemoOpen(true)}>Демо-вызов</Button><Button tone="danger" onClick={() => setQr(true)}><QrCode size={14} />QR-код</Button></div>} />
+                </div>
               )}
             </section>
-            <aside className="flex min-h-0 flex-col border-l border-line bg-panel" aria-label="Карточка вызова">
-              <div className="min-h-0 flex-1 overflow-y-auto">{current ? <CardPanel call={current} send={send} /> : <p className="px-4 py-6 text-[13px] text-fg-faint">Выберите вызов в очереди слева.</p>}</div>
-              <div className="h-56 shrink-0 border-t border-line 2xl:h-64">
-                <MapView incidents={snap.incidents} zones={snap.zones} call={current} focus={current?.speechLoc ?? current?.gps ?? null} zoom={11} />
+            <aside className="flex min-h-0 flex-col gap-3 p-4 pl-2" aria-label="Карточка вызова">
+              <div className="min-h-0 flex-1 overflow-hidden rounded-2xl bg-panel shadow-[0_1px_2px_rgb(27_34_48/0.06),0_0_0_1px_var(--c-line)]">
+                {current ? <CardPanel call={current} send={send} /> : <p className="p-5 text-[13px] text-fg-faint">Выберите вызов в очереди слева.</p>}
+              </div>
+              <div className="h-48 shrink-0 overflow-hidden rounded-2xl ring-1 ring-line 2xl:h-56">
+                <MapView incidents={snap.incidents} zones={snap.zones} call={current} focus={current?.speechLoc ?? current?.gps ?? null} zoom={14} />
               </div>
             </aside>
           </div>

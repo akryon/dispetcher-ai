@@ -29,7 +29,7 @@ export default function MapView({ incidents, zones, call, focus, zoom = 11, clas
 }) {
   const [theme] = useTheme()
   const base = theme === 'light' ? 'World_Light_Gray' : 'World_Dark_Gray'
-  const ring = theme === 'light' ? '#ffffff' : '#16181c'
+  const ring = theme === 'light' ? '#ffffff' : '#191e27'
   return (
     <div className={`h-full w-full overflow-hidden ${className}`}>
       <MapContainer center={TASHKENT} zoom={zoom} zoomControl={false} style={{ height: '100%', width: '100%' }}>
@@ -37,7 +37,7 @@ export default function MapView({ incidents, zones, call, focus, zoom = 11, clas
         <TileLayer key={base + 'r'} url={`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${base}_Reference/MapServer/tile/{z}/{y}/{x}`} maxZoom={16} />
         {zones.filter((z) => z.active).map((z) => (
           <Circle key={z.id} center={[z.center.lat, z.center.lng]} radius={z.radius}
-            pathOptions={{ color: '#f0525a', fillColor: '#f0525a', fillOpacity: 0.08, weight: 1.5, dashArray: '4 5' }}>
+            pathOptions={{ color: '#e4543f', fillColor: '#e4543f', fillOpacity: 0.08, weight: 1.5, dashArray: '4 5' }}>
             <Tooltip>Зона ИИ-линии: {z.title}</Tooltip>
           </Circle>
         ))}

@@ -1,5 +1,4 @@
-import { Check, Circle } from 'lucide-react'
-import type { Call, Card } from '../lib/types'
+import type { Call, Card } from './types'
 
 // Протокол опроса: какие сведения по этому типу происшествия уже получены, а что ещё спросить.
 // В реальных службах это карты вопросов (как в протоколах опроса 112); здесь они заполняются сами из карточки ИИ.
@@ -26,7 +25,7 @@ const PROTOCOL: Record<string, Q[]> = {
 }
 const DEFAULT = [addr, { q: 'Что произошло', got: (c: Card) => (c.category !== 'other' ? c.title : false) }, victims, danger]
 
-function steps(call: Call) {
+export function aiSteps(call: Call) {
   const c = call.card
   const ai = call.transcript.filter((l) => l.role === 'ai' && !l.filler && !l.hold).length
   const out: { t: string; ok: boolean; warn?: boolean }[] = []
@@ -42,47 +41,8 @@ function steps(call: Call) {
   return out
 }
 
-export default function CallInsights({ call }: { call: Call }) {
+export function protocolFor(call: Call) {
   const c = call.card
   const list = c ? (PROTOCOL[c.category] ?? DEFAULT) : DEFAULT
-  const answers = list.map((x) => ({ q: x.q, a: c ? x.got(c, call) : false }))
-  const done = answers.filter((a) => a.a).length
-  const log = steps(call)
-
-  return (
-    <div className="flex h-full flex-col overflow-y-auto">
-      <section className="border-b border-line px-4 py-3.5">
-        <div className="flex items-center justify-between">
-          <h3 className="label">Протокол опроса</h3>
-          <span className="num text-xs text-fg-muted">{done} из {answers.length}</span>
-        </div>
-        <div className="mt-2 flex gap-0.5">
-          {answers.map((a, i) => <span key={i} className={`h-1 flex-1 rounded-full ${a.a ? 'bg-ok' : 'bg-hover'}`} />)}
-        </div>
-        <ul className="mt-3 space-y-2">
-          {answers.map((a) => (
-            <li key={a.q} className="flex items-start gap-2 text-[13px]">
-              {a.a ? <Check size={14} className="mt-0.5 shrink-0 text-ok" /> : <Circle size={12} className="mx-px mt-1 shrink-0 text-fg-faint" />}
-              <div className="min-w-0">
-                <div className={a.a ? 'text-fg-muted' : 'text-fg'}>{a.q}</div>
-                {a.a && <div className="truncate text-xs text-fg">{String(a.a)}</div>}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="px-4 py-3.5">
-        <h3 className="label">Что уже сделал ИИ</h3>
-        {log.length === 0 && <p className="mt-2 text-[13px] text-fg-faint">Ждём первую фразу…</p>}
-        <ol className="relative mt-3 space-y-3 border-l border-line-strong pl-4">
-          {log.map((s, i) => (
-            <li key={i} className="relative text-[13px] leading-snug text-fg-muted">
-              <span className={`absolute -left-[21px] top-1 size-2 rounded-full ring-4 ring-canvas ${s.warn ? 'bg-p2' : 'bg-ai'}`} />
-              {s.t}
-            </li>
-          ))}
-        </ol>
-      </section>
-    </div>
-  )
+  return list.map((x) => ({ q: x.q, a: c ? x.got(c, call) : false }))
 }
