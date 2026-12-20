@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bot, Headset, MapPin, Mic, PhoneOff, Send, User } from 'lucide-react'
+import { Bot, Headset, MapPin, MessageSquareText, Mic, PhoneOff, Send, User } from 'lucide-react'
 import { wsUrl, fmtDur, useNow } from '../lib/live'
 import type { Line } from '../lib/types'
 
@@ -17,6 +17,8 @@ export default function Phone() {
   const [stt, setStt] = useState(false)
   const [text, setText] = useState('')
   const [started, setStarted] = useState(0)
+  const [showText, setShowText] = useState(false)
+  const [aiTalking, setAiTalking] = useState(false)
   const ws = useRef<WebSocket | null>(null)
   const audio = useRef<{ ctx: AudioContext; stream: MediaStream; node: ScriptProcessorNode } | null>(null)
   const speaking = useRef(false)
@@ -38,9 +40,9 @@ export default function Phone() {
     const a = player.current ?? new Audio()
     player.current = a
     a.src = `data:${mime};base64,${b64}`
-    speaking.current = true
-    a.onended = a.onerror = () => { speaking.current = false }
-    a.play().catch(() => { speaking.current = false })
+    speaking.current = true; setAiTalking(true)
+    a.onended = a.onerror = () => { speaking.current = false; setAiTalking(false) }
+    a.play().catch(() => { speaking.current = false; setAiTalking(false) })
   }
 
   const startMic = async (sock: WebSocket) => {
@@ -60,13 +62,13 @@ export default function Phone() {
 
   const call = async () => {
     player.current = new Audio(); player.current.play().catch(() => {})
-    setPhase('calling'); setStatus(T.locating)
-    const g = await getGps(); setGps(g)
-    setStatus(T.connecting)
+    setPhase('calling'); setStatus(T.connecting)
     const sock = new WebSocket(wsUrl('phone'))
     ws.current = sock
+    // Геолокация определяется параллельно и досылается, звонок не ждёт её
+    getGps().then((g) => { setGps(g); if (g && sock.readyState === 1) sock.send(JSON.stringify({ type: 'call.gps', gps: g })) })
     sock.onopen = async () => {
-      sock.send(JSON.stringify({ type: 'call.start', lang, gps: g }))
+      sock.send(JSON.stringify({ type: 'call.start', lang, gps: null }))
       setPhase('live'); setStarted(Date.now()); setStatus('')
       if (stt) { try { await startMic(sock) } catch { setStatus(T.noMic) } }
     }
@@ -111,23 +113,23 @@ export default function Phone() {
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="mb-3 rounded-2xl bg-ink-850 p-4 text-center ring-1 ring-white/5">
-            <div className="text-sm text-slate-400">{phase === 'live' ? T.onLine : T.ended}</div>
-            <div className="font-mono text-3xl">{fmtDur((phase === 'live' ? now : now) - started)}</div>
-            <div className="mt-1 flex items-center justify-center gap-1 text-xs text-slate-400">
-              <MapPin size={12} />{gps ? `${T.gpsOk} (±${gps.accuracy} м)` : T.gpsNo}
-              {stt && phase === 'live' && <span className="ml-2 flex items-center gap-1 text-emerald-300"><Mic size={12} />{T.listening}</span>}
+          <div className="flex flex-col items-center pt-6 text-center">
+            <div className={`relative grid size-28 place-items-center rounded-full bg-rose-500/15 text-3xl font-bold text-rose-300 ${aiTalking ? 'ring-pulse text-rose-300' : ''}`}>112</div>
+            <div className="mt-4 text-lg font-medium">{phase === 'live' ? (aiTalking ? T.talking : T.onLine) : T.ended}</div>
+            <div className="font-mono text-2xl text-slate-300">{fmtDur(now - started)}</div>
+            <div className="mt-2 flex items-center gap-1 text-xs text-slate-500">
+              <MapPin size={12} />{gps ? T.gpsOk : T.gpsNo}
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
-            {lines.map((l, i) => (
-              <div key={i} className={`flex gap-2 ${l.role === 'caller' ? 'flex-row-reverse' : ''}`}>
+          <div className="mt-4 min-h-0 flex-1 overflow-y-auto">
+            {showText && lines.filter((l) => !(l as Line & { filler?: boolean }).filler).map((l, i) => (
+              <div key={i} className={`mb-2 flex gap-2 ${l.role === 'caller' ? 'flex-row-reverse' : ''}`}>
                 <span className="mt-1 text-slate-400">{l.role === 'caller' ? <User size={14} /> : l.role === 'ai' ? <Bot size={14} /> : <Headset size={14} />}</span>
-                <div className={`rounded-2xl px-3 py-2 text-sm ${l.role === 'caller' ? 'bg-rose-500/15' : l.role === 'ai' ? 'bg-violet-500/15' : 'bg-cyan-500/10'}`}>{l.text}</div>
+                <div className={`rounded-2xl px-3 py-2 text-sm ${l.role === 'caller' ? 'bg-rose-500/15' : 'bg-white/5'}`}>{l.text}</div>
               </div>
             ))}
-            {partial && <div className="text-right text-sm italic text-slate-400">{partial}…</div>}
+            {showText && partial && <div className="text-right text-sm italic text-slate-400">{partial}…</div>}
           </div>
 
           {phase === 'live' && (
@@ -138,7 +140,11 @@ export default function Phone() {
                   <button className="grid w-12 place-items-center rounded-xl bg-cyan-500 text-cyan-950" aria-label="Send"><Send size={18} /></button>
                 </form>
               )}
-              <button onClick={hangup} className="mt-3 flex items-center justify-center gap-2 rounded-2xl bg-rose-600 py-4 text-lg font-medium text-white"><PhoneOff size={20} />{T.hangup}</button>
+              <div className="mt-4 flex items-center justify-center gap-6">
+                <button onClick={() => setShowText((v) => !v)} aria-pressed={showText} className={`grid size-14 place-items-center rounded-full ${showText ? 'bg-white text-ink-950' : 'bg-ink-800 text-slate-300'}`} aria-label={T.textToggle}><MessageSquareText size={22} /></button>
+                <button onClick={hangup} className="grid size-16 place-items-center rounded-full bg-rose-600 text-white" aria-label={T.hangup}><PhoneOff size={26} /></button>
+                <span className={`grid size-14 place-items-center rounded-full ${stt ? 'bg-emerald-500/15 text-emerald-300' : 'bg-ink-800 text-slate-500'}`}><Mic size={22} /></span>
+              </div>
             </>
           )}
           {phase === 'ended' && <button onClick={() => { setLines([]); setPhase('idle') }} className="mt-3 rounded-2xl bg-ink-800 py-3 text-slate-200">{T.again}</button>}
@@ -151,13 +157,13 @@ export default function Phone() {
 const TXT = {
   uz: {
     demo: 'demo', hint: 'Favqulodda vaziyatda tugmani bosing va nima bo‘lganini ayting', locating: 'Joylashuv aniqlanmoqda…', connecting: 'Ulanmoqda…',
-    noMic: 'Mikrofonga ruxsat berilmadi', onLine: 'Liniyada', ended: 'Qo‘ng‘iroq tugadi', gpsOk: 'Joylashuv yuborildi', gpsNo: 'Joylashuv yo‘q',
+    noMic: 'Mikrofonga ruxsat berilmadi', onLine: 'Liniyada', talking: 'Gapirmoqda…', textToggle: 'Matnni ko‘rsatish', ended: 'Qo‘ng‘iroq tugadi', gpsOk: 'Joylashuv yuborildi', gpsNo: 'Joylashuv yo‘q',
     listening: 'tinglanmoqda', typeHere: 'Nima bo‘ldi? (matn rejimi)', hangup: 'Tugatish', again: 'Yana qo‘ng‘iroq qilish',
     privacy: 'Bu hakaton uchun demo-sahifa. Haqiqiy favqulodda holatda 112 raqamiga qo‘ng‘iroq qiling.',
   },
   ru: {
     demo: 'демо', hint: 'В экстренной ситуации нажмите кнопку и расскажите, что случилось', locating: 'Определяем местоположение…', connecting: 'Соединение…',
-    noMic: 'Нет доступа к микрофону', onLine: 'На линии', ended: 'Звонок завершён', gpsOk: 'Местоположение передано', gpsNo: 'Без местоположения',
+    noMic: 'Нет доступа к микрофону', onLine: 'На линии', talking: 'Говорит…', textToggle: 'Показать текст', ended: 'Звонок завершён', gpsOk: 'Местоположение передано', gpsNo: 'Без местоположения',
     listening: 'слушаем', typeHere: 'Что случилось? (текстовый режим)', hangup: 'Завершить', again: 'Позвонить ещё раз',
     privacy: 'Это демо-страница для хакатона. В реальной экстренной ситуации звоните 112.',
   },

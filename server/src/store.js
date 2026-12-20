@@ -66,20 +66,40 @@ export function createCall({ source = 'demo', phone, lang = 'uz', gps = null, la
   if (zone || settings.aiFirstLine) {
     call.status = 'ai';
     call.aiTurns = 0;
+    const ru = lang === 'ru';
     const greet = zone
-      ? (lang === 'ru'
-        ? `112. Мы знаем о происшествии: ${zone.title}. Службы уже едут. Вы звоните об этом или о другом случае?`
-        : `112. Biz ${zone.title} haqida bilamiz, xizmatlar yo‘lda. Siz shu voqea haqida qo‘ng‘iroq qilyapsizmi yoki boshqa voqea haqida?`)
-      : (lang === 'ru'
-        ? '112. Я ИИ-помощник, все операторы заняты. Что случилось и где вы находитесь? Скажите «оператор», чтобы перейти к человеку.'
-        : '112. Men sun’iy intellekt yordamchisiman, operatorlar band. Nima bo‘ldi va qayerdasiz? Operator kerak bo‘lsa «operator» deng.');
-    setTimeout(() => aiSay(call, greet), 600);
+      ? (ru ? `112, слушаю. Вы по поводу: ${ZONE_RU[zone.category] || 'происшествия'}?` : `112, eshitaman. ${ZONE_UZ[zone.category] || 'Voqea'} haqidami?`)
+      : (ru ? PHRASES.greet.ru : PHRASES.greet.uz);
+    aiSay(call, greet);
   }
   emit();
   return call;
 }
 
 export const settings = { aiFirstLine: false };
+
+// Короткие разговорные фразы. Озвучиваются заранее при запуске сервера, чтобы звучали мгновенно.
+export const PHRASES = {
+  greet: { uz: '112, eshitaman. Nima bo‘ldi?', ru: '112, слушаю. Что случилось?' },
+  filler: { uz: ['Xo‘p, tushundim…', 'Ha, ha, eshityapman…', 'Xo‘p…'], ru: ['Так, понял…', 'Да-да, слушаю…', 'Хорошо…'] },
+  where: { uz: 'Qayerdasiz? Manzilni ayting.', ru: 'Где вы находитесь? Назовите адрес.' },
+  whereAgain: { uz: 'Unda aniq manzilni ayting, yaqinida nima bor?', ru: 'Тогда назовите точный адрес, что рядом?' },
+  what: { uz: 'Qisqacha ayting, nima bo‘ldi?', ru: 'Коротко, что случилось?' },
+  connect: { uz: 'Xo‘p, kuting, hozir ulayman.', ru: 'Хорошо, не кладите трубку, соединяю.' },
+  connectNow: { uz: 'Tushundim, go‘shakni qo‘ymang, hozir ulayman.', ru: 'Понял, не кладите трубку, соединяю.' },
+  robot: { uz: 'Men 112 ning avtomatik yordamchisiman. Hozir sizni operator bilan ulayman.', ru: 'Я автоматический помощник 112. Сейчас соединю вас с оператором.' },
+  zoneMore: { uz: 'Xo‘p. Ichkarida odam qoldimi, jabrlanganlar bormi?', ru: 'Понял. Внутри остались люди, есть пострадавшие?' },
+  zoneDone: { uz: 'Rahmat, ma’lumot yetkazildi, xizmatlar yo‘lda. Uzoqroq turing, mashinalarga yo‘l bering.', ru: 'Спасибо, информация передана, службы едут. Отойдите подальше и освободите дорогу машинам.' },
+  info: { uz: 'Profilaktika inspektori mahalla tayanch punktida ish kunlari 9 dan 18 gacha qabul qiladi. Batafsil 1102 raqamida. Sog‘ bo‘ling!', ru: 'Профилактический инспектор принимает в опорном пункте махалли, по будням с 9 до 18. Подробнее по номеру 1102. Всего доброго!' },
+};
+const ZONE_UZ = { fire: 'Yong‘in', traffic: 'Avariya', gas: 'Gaz', violent: 'Hodisa', medical: 'Hodisa' };
+const ZONE_RU = { fire: 'пожара', traffic: 'аварии', gas: 'газа', violent: 'происшествия', medical: 'происшествия' };
+export function allPhrases() {
+  const out = [];
+  for (const v of Object.values(PHRASES)) for (const l of ['uz', 'ru']) out.push(...[].concat(v[l]));
+  for (const l of Object.values(ZONE_UZ)) out.push(`112, eshitaman. ${l} haqidami?`);
+  return out;
+}
 export function setSettings(patch, by = 'supervisor') {
   Object.assign(settings, patch);
   audit(by, 'settings.changed', patch);
@@ -87,9 +107,11 @@ export function setSettings(patch, by = 'supervisor') {
 }
 
 const aiVoiceListeners = new Set();
+const fillers = new Map();
 export function onAiSay(fn) { aiVoiceListeners.add(fn); return () => aiVoiceListeners.delete(fn); }
-function aiSay(c, text) {
-  c.transcript.push({ role: 'ai', text, t: Date.now() });
+function aiSay(c, text, opts = {}) {
+  if (!opts.filler) clearTimeout(fillers.get(c.id));
+  c.transcript.push({ role: 'ai', text, t: Date.now(), ...(opts.filler ? { filler: true } : {}) });
   for (const fn of aiVoiceListeners) fn(c.id, text);
   emit();
 }
@@ -100,35 +122,32 @@ const DANGER = /(pichoq|qurol|qon|nafas olmay|hushidan ket|ichkarida odam|odam q
 function aiFirstLineTurn(c) {
   if (c.status !== 'ai' || !c.card) return;
   const last = c.transcript.filter((l) => l.role === 'caller').at(-1)?.text || '';
-  const ru = c.card.caller_language === 'ru' || c.lang === 'ru';
+  const L = c.card.caller_language === 'ru' || c.lang === 'ru' ? 'ru' : 'uz';
+  const P = (k) => PHRASES[k][L];
   const zone = c.zoneId && state.zones.find((z) => z.id === c.zoneId);
   c.aiTurns = (c.aiTurns || 0) + 1;
 
-  if (DANGER.test(last) || c.card.priority === 1 && !zone) {
-    aiSay(c, ru ? 'Понял. Соединяю с оператором, не кладите трубку.' : 'Tushundim. Sizni operator bilan bog‘layapman, go‘shakni qo‘ymang.');
+  if (DANGER.test(last) || (c.card.priority === 1 && !zone)) {
+    aiSay(c, P('connectNow'));
     return handOff(c, 'Сигнал опасности');
   }
   if (zone) {
     const inc = state.incidents.find((i) => i.id === zone.incidentId);
-    const sameEvent = !/(boshqa|другой|другое|не об этом)/i.test(last);
-    if (!sameEvent) {
-      aiSay(c, ru ? 'Соединяю с оператором.' : 'Operator bilan bog‘layapman.');
+    if (/(boshqa|yo‘q|yoq|другой|другое|нет|не об этом)/i.test(last) && c.aiTurns === 1) {
+      aiSay(c, P('connect'));
       return handOff(c, 'Другое происшествие в зоне');
     }
     if (inc && c.aiTurns > 1) inc.updates.push({ t: Date.now(), text: `Звонок №${c.id}: ${last}` });
     if (c.aiTurns >= 2) {
-      aiSay(c, ru ? 'Спасибо, информация передана службам. Отойдите на безопасное расстояние и освободите дорогу машинам.' : 'Rahmat, ma’lumot xizmatlarga yetkazildi. Xavfsiz masofaga uzoqlashing va mashinalarga yo‘l bo‘shating.');
+      aiSay(c, P('zoneDone'));
       c.status = 'confirmed'; c.incidentId = zone.incidentId; c.endedAt = Date.now();
       audit('ai-first-line', 'zone.call.handled', { id: c.id, incident: zone.incidentId });
       return emit();
     }
-    aiSay(c, ru ? 'Есть ли новая информация: люди внутри, пострадавшие?' : 'Yangi ma’lumot bormi: ichkarida odamlar, jabrlanganlar?');
-    return;
+    return aiSay(c, P('zoneMore'));
   }
   if (c.card.category === 'info') {
-    aiSay(c, ru
-      ? 'Профилактический инспектор принимает в опорном пункте махалли, будни с 9:00 до 18:00. Адрес можно уточнить по номеру 1102. Всего доброго!'
-      : 'Profilaktika inspektori mahalla tayanch punktida ish kunlari 9:00 dan 18:00 gacha qabul qiladi. Batafsil 1102 raqami orqali. Sog‘ bo‘ling!');
+    aiSay(c, P('info'));
     c.status = 'closed'; c.endedAt = Date.now();
     audit('ai-first-line', 'info.call.closed', { id: c.id });
     return emit();
@@ -136,25 +155,23 @@ function aiFirstLineTurn(c) {
   // Диалог по недостающим данным: что случилось → где → переспрос адреса → передача человеку
   const where = c.card.address_text || c.speechLoc?.name;
   if (c.aiPhase === 'confirm') {
-    if (/^(ha|xa|to‘g‘ri|tog'ri|to'g'ri|albatta|да|верно|правильно|точно)/i.test(last.trim())) {
-      aiSay(c, ru ? 'Спасибо. Передаю вызов оператору, данные уже у него на экране.' : 'Rahmat. Chaqiruvni operatorga o‘tkazyapman, ma’lumotlar uning ekranida.');
+    if (/^(ha|xa|ha-ha|to‘g‘ri|tog'ri|to'g'ri|shunday|albatta|да|верно|правильно|точно|так)/i.test(last.trim())) {
+      aiSay(c, P('connect'));
       return handOff(c, 'Адрес подтверждён звонящим');
     }
     c.aiPhase = 'collect'; c.addressRejected = true;
-    return aiSay(c, ru ? 'Тогда назовите, пожалуйста, точный адрес или ориентир рядом.' : 'Unda aniq manzilni yoki yaqindagi mo‘ljalni ayting.');
+    return aiSay(c, P('whereAgain'));
   }
-  if (c.card.category === 'other' && c.aiTurns < 2 && !c.card.is_emergency) {
-    return aiSay(c, ru ? 'Расскажите коротко, что случилось?' : 'Qisqacha ayting, nima bo‘ldi?');
-  }
-  if (!where || (c.addressRejected && c.aiTurns < 4 && !c.addressRetold)) {
+  if (c.card.category === 'other' && c.aiTurns < 2 && !c.card.is_emergency) return aiSay(c, P('what'));
+  if (!where || (c.addressRejected && !c.addressRetold)) {
     if (c.addressRejected && where) c.addressRetold = true;
-    else if (c.aiTurns < 4) return aiSay(c, ru ? 'Где вы находитесь? Назовите район, улицу или ориентир.' : 'Qayerdasiz? Tuman, ko‘cha yoki mo‘ljalni ayting.');
+    else if (c.aiTurns < 4) return aiSay(c, P('where'));
   }
-  if (where && c.aiPhase !== 'confirm') {
+  if (where) {
     c.aiPhase = 'confirm';
-    return aiSay(c, ru ? `Я правильно понял: ${where}?` : `To‘g‘ri tushundimmi: ${where}?`);
+    return aiSay(c, L === 'ru' ? `${where}, правильно?` : `${where}, shundaymi?`);
   }
-  aiSay(c, ru ? 'Передаю вызов оператору.' : 'Chaqiruvni operatorga o‘tkazyapman.');
+  aiSay(c, P('connect'));
   return handOff(c, 'Данные собраны');
 }
 
@@ -174,7 +191,25 @@ export function addLine(id, role, text) {
   const c = byId(id); if (!c || !text?.trim()) return;
   c.transcript.push({ role, text: text.trim(), t: Date.now() });
   emit();
-  if (role === 'caller') scheduleExtract(c);
+  if (role === 'caller') {
+    if (c.status === 'ai') {
+      const ru = c.lang === 'ru';
+      if (/(robotmisiz|robot misan|sun’iy intellekt|сун|ты робот|вы робот|это робот|бот\b|ии\?)/i.test(text)) {
+        aiSay(c, ru ? PHRASES.robot.ru : PHRASES.robot.uz);
+        return handOff(c, 'Звонящий спросил, робот ли это');
+      }
+      // Если ответ готовится дольше секунды, звучит короткое «Xo‘p, tushundim…», как у живого оператора
+      const n = c.transcript.length;
+      clearTimeout(fillers.get(c.id));
+      fillers.set(c.id, setTimeout(() => {
+        if (c.status === 'ai' && c.transcript.length === n) {
+          const list = ru ? PHRASES.filler.ru : PHRASES.filler.uz;
+          aiSay(c, list[(c.aiTurns || 0) % list.length], { filler: true });
+        }
+      }, 1100));
+    }
+    scheduleExtract(c);
+  }
 }
 
 const timers = new Map();
@@ -190,6 +225,11 @@ async function runExtract(c) {
   // Геопривязка: адрес из речи + сверка с геолокацией
   const callerText = c.transcript.filter((l) => l.role === 'caller').map((l) => l.text).join(' ');
   c.speechLoc = geocode(`${card.address_text || ''} ${callerText}`);
+  if (!card.address_text && c.speechLoc) {
+    // Для переспроса используем слова самого звонящего, а не название из справочника
+    const line = c.transcript.filter((l) => l.role === 'caller' && geocode(l.text)).at(-1);
+    if (line) c.card.address_text = line.text.replace(/[.!?]+$/, '');
+  }
   if (c.gps && c.speechLoc) {
     const d = Math.round(distanceM(c.gps, c.speechLoc));
     c.locCheck = { distance: d, status: d < 1500 ? 'match' : 'mismatch' };
@@ -214,6 +254,15 @@ function findDuplicate(c) {
     i.status !== 'closed' && Date.now() - i.createdAt < 60 * 60 * 1000 &&
     distanceM(loc, i.location) < 800 && same(i.category, c.card.category));
   if (match) c.duplicateOf = { incidentId: match.id, title: match.title, distance: Math.round(distanceM(loc, match.location)) };
+}
+
+export function setGps(id, gps) {
+  const c = byId(id); if (!c) return;
+  c.gps = gps;
+  const zone = state.zones.find((z) => z.active && distanceM(gps, z.center) <= z.radius);
+  if (zone && !c.zoneId) { c.zoneId = zone.id; c.flags.push(`Звонок из зоны: ${zone.title}`); }
+  if (c.speechLoc) { const d = Math.round(distanceM(c.gps, c.speechLoc)); c.locCheck = { distance: d, status: d < 1500 ? 'match' : 'mismatch' }; }
+  emit();
 }
 
 export function editCard(id, patch, by = 'operator') {
@@ -264,7 +313,7 @@ export function endCall(id, by = 'operator') {
 // ---------- Зоны происшествий ----------
 export function createZone({ incidentId, radius = 1000 }, by = 'supervisor') {
   const inc = state.incidents.find((i) => i.id === incidentId); if (!inc?.location) return;
-  const zone = { id: `Z-${inc.id}`, incidentId, title: inc.title + (inc.address ? `, ${inc.address}` : ''), center: inc.location, radius, active: true, createdAt: Date.now() };
+  const zone = { id: `Z-${inc.id}`, incidentId, category: inc.category, title: inc.title + (inc.address ? `, ${inc.address}` : ''), center: inc.location, radius, active: true, createdAt: Date.now() };
   state.zones = state.zones.filter((z) => z.id !== zone.id).concat(zone);
   audit(by, 'zone.created', { zone: zone.id, radius });
   emit();

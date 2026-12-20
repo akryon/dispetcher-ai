@@ -84,6 +84,7 @@ wss.on('connection', (ws, req) => {
         }
         return;
       }
+      case 'call.gps': if (myCallId && valid(m.gps)) store.setGps(myCallId, { lat: +m.gps.lat, lng: +m.gps.lng, accuracy: m.gps.accuracy }); return;
       case 'call.text': if (myCallId) store.addLine(myCallId, 'caller', String(m.text).slice(0, 1000)); return;
       case 'call.end': if (myCallId) { stt?.close(); store.endCall(myCallId, 'caller'); myCallId = null; } return;
       // ---- оператор / начальник смены ----
@@ -112,6 +113,8 @@ function sanitizePatch(p = {}) {
 }
 
 seedBackground();
+// Заранее озвучиваем типовые фразы, чтобы ИИ отвечал без задержки
+if (ttsEnabled()) (async () => { for (const t of store.allPhrases()) await synthesize(t); console.log('[tts] фразы озвучены заранее'); })();
 store.audit('system', 'server.started', { ai: aiEnabled(), stt: sttEnabled() });
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => console.log(`Dispetcher AI: http://localhost:${PORT}  (ИИ: ${aiEnabled() ? 'Claude' : 'правила'}, речь: ${sttEnabled() ? 'ElevenLabs' : 'нет ключа'})`));
