@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, LogOut, Moon, PhoneCall, QrCode, Smartphone, Sun, X } from 'lucide-react'
-import { useTheme } from '../lib/theme'
+import { Check, ChevronDown, LogOut, Moon, Palette, PhoneCall, QrCode, Smartphone, Sun, X } from 'lucide-react'
+import { FRAMES, useFrame, useTheme } from '../lib/theme'
 import ShiftSummary from '../components/ShiftSummary'
 import { QRCodeSVG } from 'qrcode.react'
 import { fmtClock, getToken, setToken, useLive, useNow } from '../lib/live'
@@ -44,6 +44,8 @@ function Console({ token, logout }: { token: string; logout: () => void }) {
   const [qr, setQr] = useState(false)
   const demoRef = useRef<HTMLDivElement>(null)
   const [theme, setTheme] = useTheme()
+  const [frame, setFrame] = useFrame()
+  const [palOpen, setPalOpen] = useState(false)
 
   useEffect(() => { fetch('/api/scripts').then((r) => r.json()).then(setScripts).catch(() => {}) }, [])
   useEffect(() => {
@@ -126,6 +128,25 @@ function Console({ token, logout }: { token: string; logout: () => void }) {
           <button onClick={() => setQr(true)} className="ml-1 flex h-9 items-center gap-2 whitespace-nowrap rounded-lg bg-accent px-3.5 text-[13px] font-medium text-white hover:brightness-105"><Smartphone size={15} />Позвонить в 112</button>
           <span className="mx-2 h-5 w-px bg-nav-line" />
           <span title={online ? 'Связь с сервером есть' : 'Нет связи с сервером'} className={`size-2 rounded-full ${online ? 'bg-ok' : 'bg-accent'}`} />
+          <div className="relative">
+            <button onClick={() => setPalOpen((v) => !v)} aria-expanded={palOpen} className="grid size-9 place-items-center rounded-lg text-nav-muted hover:bg-nav-2 hover:text-nav-fg" aria-label="Цвет оформления" title="Цвет оформления"><Palette size={16} /></button>
+            {palOpen && (
+              <div className="absolute right-0 z-[1000] mt-2 w-60 rounded-xl bg-panel p-2 text-fg shadow-2xl ring-1 ring-line" onMouseLeave={() => setPalOpen(false)}>
+                <div className="px-2 pb-1.5 pt-1 text-xs text-fg-faint">Цвет шапки и очереди</div>
+                {FRAMES.map((f) => (
+                  <button key={f.id} onClick={() => setFrame(f.id)} className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-hover">
+                    <span className="flex">
+                      <span className="size-5 rounded-l-md" style={{ background: f.color }} />
+                      <span className="size-5 bg-[#f3f1ec] ring-1 ring-inset ring-black/5" />
+                      <span className="size-5 rounded-r-md bg-[#e4543f]" />
+                    </span>
+                    <span className="flex-1">{f.name}</span>
+                    {frame === f.id && <Check size={14} className="text-ok" />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className="grid size-9 place-items-center rounded-lg text-nav-muted hover:bg-nav-2 hover:text-nav-fg" aria-label={theme === 'dark' ? 'Дневная тема' : 'Ночная тема'} title={theme === 'dark' ? 'Дневная тема' : 'Ночная тема'}>{theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}</button>
           <button onClick={logout} className="grid size-9 place-items-center rounded-lg text-nav-muted hover:bg-nav-2 hover:text-nav-fg" aria-label="Выйти" title="Выйти"><LogOut size={16} /></button>
         </div>

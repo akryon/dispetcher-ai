@@ -17,3 +17,28 @@ export function useTheme(): [Theme, (t: Theme) => void] {
   useEffect(() => { listeners.add(set); return () => { listeners.delete(set) } }, [])
   return [t, setTheme]
 }
+
+// Цвет рамки интерфейса (30%)
+export type Frame = 'forest' | 'graphite' | 'plum' | 'espresso' | 'petrol' | 'navy'
+export const FRAMES: { id: Frame; name: string; color: string }[] = [
+  { id: 'forest', name: 'Хвойный', color: '#1f3a33' },
+  { id: 'petrol', name: 'Морская волна', color: '#173a45' },
+  { id: 'graphite', name: 'Графит', color: '#27282c' },
+  { id: 'plum', name: 'Слива', color: '#2e2439' },
+  { id: 'espresso', name: 'Эспрессо', color: '#2f2723' },
+  { id: 'navy', name: 'Тёмно-синий', color: '#1e2a3d' },
+]
+const FKEY = 'dispetcher.frame'
+const readFrame = (): Frame => { try { return (localStorage.getItem(FKEY) as Frame) || 'forest' } catch { return 'forest' } }
+const applyFrame = (f: Frame) => { document.documentElement.dataset.frame = f }
+applyFrame(readFrame())
+const frameListeners = new Set<(f: Frame) => void>()
+export function setFrame(f: Frame) {
+  try { localStorage.setItem(FKEY, f) } catch { /* приватный режим */ }
+  applyFrame(f); frameListeners.forEach((fn) => fn(f))
+}
+export function useFrame(): [Frame, (f: Frame) => void] {
+  const [f, set] = useState<Frame>(readFrame)
+  useEffect(() => { frameListeners.add(set); return () => { frameListeners.delete(set) } }, [])
+  return [f, setFrame]
+}

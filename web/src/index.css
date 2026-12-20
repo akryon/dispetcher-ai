@@ -61,6 +61,12 @@
   --c-info: #3a6cd4;
   --c-bar: #d8d5cd;
 }
+/* Цвет «рамки» (30%): шапка и очередь. Выбирается в шапке пульта */
+:root[data-frame='forest'] { --c-nav: #1f3a33; --c-nav-2: #2b4b43; --c-nav-muted: #a2bab2; }
+:root[data-frame='graphite'] { --c-nav: #27282c; --c-nav-2: #35373c; --c-nav-muted: #a5a8ae; }
+:root[data-frame='plum'] { --c-nav: #2e2439; --c-nav-2: #3d3149; --c-nav-muted: #b6a9c3; }
+:root[data-frame='espresso'] { --c-nav: #2f2723; --c-nav-2: #3f3530; --c-nav-muted: #bcafa6; }
+:root[data-frame='petrol'] { --c-nav: #173a45; --c-nav-2: #224a56; --c-nav-muted: #9cb9c2; }
 /* Ночная смена: те же пропорции, приглушённо */
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -126,3 +132,9 @@ body {
 @keyframes rise { from { transform: translateY(4px) } to { transform: none } }
 .rise { animation: rise .25s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .ringing, .eq span, .rise { animation: none } }
+
+:root[data-theme='dark'][data-frame='forest'] { --c-nav: #10201c; --c-nav-2: #183029; }
+:root[data-theme='dark'][data-frame='graphite'] { --c-nav: #141517; --c-nav-2: #1f2023; }
+:root[data-theme='dark'][data-frame='plum'] { --c-nav: #1a1421; --c-nav-2: #261d30; }
+:root[data-theme='dark'][data-frame='espresso'] { --c-nav: #1b1613; --c-nav-2: #28211d; }
+:root[data-theme='dark'][data-frame='petrol'] { --c-nav: #0d2128; --c-nav-2: #153039; }
