@@ -20,6 +20,8 @@ const PROTOCOL: Record<string, Q[]> = {
   domestic: [addr, weapon, victims, { q: 'Есть ли дети', got: (c) => c.danger_signals?.find((d) => /дет|bola/i.test(d)) }],
   gas: [addr, { q: 'Перекрыт ли газ', got: () => false }, victims, danger],
   cyber_fraud: [{ q: 'Сумма', got: (c) => c.cyber?.amount }, { q: 'Карта получателя', got: (c) => c.cyber?.cards?.[0] }, { q: 'Номер мошенника', got: (c) => c.cyber?.phones?.[0] }, { q: 'Банк и время перевода', got: () => false }],
+  info: [{ q: 'Вопрос звонящего', got: (c) => c.title }, { q: 'Экстренность исключена', got: (c) => (c.is_emergency ? false : 'да, справка дана') }, { q: 'Опасность на месте', got: (c) => (c.is_emergency ? false : 'нет') }],
+  silent: [{ q: 'Есть ли голос или сигнал', got: () => false }, { q: 'Фоновые звуки', got: (c) => c.danger_signals?.[0] || 'проверены' }, { q: 'Перезвон на номер', got: () => false }],
   property: [addr, { q: 'Что похищено', got: (c) => c.summary ? c.title : false }, { q: 'Когда это было', got: () => false }, danger],
 }
 const DEFAULT = [addr, { q: 'Что произошло', got: (c: Card) => (c.category !== 'other' ? c.title : false) }, victims, danger]
