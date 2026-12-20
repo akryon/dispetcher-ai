@@ -11,9 +11,9 @@ export function createSttSession({ lang = 'uz', onFinal, onPartial, onError }) {
     model_id: MODEL,
     audio_format: 'pcm_16000',
     commit_strategy: 'vad',
-    language_code: lang === 'ru' ? 'ru' : 'uz',
+    // Язык задаётся жёстко: при автоопределении узбекская речь иногда распознаётся как русская
+    language_code: lang === 'ru' ? 'rus' : 'uzb',
   });
-  params.append('secondary_languages', lang === 'ru' ? 'uz' : 'ru');
   const ws = new WebSocket(`wss://api.elevenlabs.io/v1/speech-to-text/realtime?${params}`, { headers: { 'xi-api-key': KEY } });
   const queue = [];
   let open = false;

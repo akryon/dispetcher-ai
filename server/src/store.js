@@ -122,12 +122,12 @@ const DANGER = /(pichoq|qurol|qon|nafas olmay|hushidan ket|ichkarida odam|odam q
 function aiFirstLineTurn(c) {
   if (c.status !== 'ai' || !c.card) return;
   const last = c.transcript.filter((l) => l.role === 'caller').at(-1)?.text || '';
-  const L = c.card.caller_language === 'ru' || c.lang === 'ru' ? 'ru' : 'uz';
+  const L = c.lang === 'ru' ? 'ru' : 'uz';
   const P = (k) => PHRASES[k][L];
   const zone = c.zoneId && state.zones.find((z) => z.id === c.zoneId);
   c.aiTurns = (c.aiTurns || 0) + 1;
 
-  if (DANGER.test(last) || (c.card.priority === 1 && !zone)) {
+  if (DANGER.test(last) || (c.card.priority === 1 && !zone) || /(gaz hidi|запах газа|yong‘in|пожар)/i.test(last)) {
     aiSay(c, P('connectNow'));
     return handOff(c, 'Сигнал опасности');
   }
@@ -146,7 +146,8 @@ function aiFirstLineTurn(c) {
     }
     return aiSay(c, P('zoneMore'));
   }
-  if (c.card.category === 'info') {
+  const looksLikeQuestion = /(\?|qayerda|qachon|qanday|qancha|где|когда|как|сколько|куда)/i.test(last);
+  if (c.card.category === 'info' && (c.card.confidence ?? 0) >= 0.75 && looksLikeQuestion) {
     aiSay(c, P('info'));
     c.status = 'closed'; c.endedAt = Date.now();
     audit('ai-first-line', 'info.call.closed', { id: c.id });
@@ -159,10 +160,18 @@ function aiFirstLineTurn(c) {
       aiSay(c, P('connect'));
       return handOff(c, 'Адрес подтверждён звонящим');
     }
-    c.aiPhase = 'collect'; c.addressRejected = true;
-    return aiSay(c, P('whereAgain'));
+    if (/^(yo‘q|yoq|yo'q|noto‘g‘ri|нет|не так|неправильно)/i.test(last.trim())) {
+      c.aiPhase = 'collect'; c.addressRejected = true;
+      return aiSay(c, P('whereAgain'));
+    }
+    // Человек ответил новой информацией: продолжаем с обновлённой карточкой
+    c.aiPhase = 'collect';
+    if (c.card.priority === 1 || c.card.category === 'gas' || c.card.category === 'fire') {
+      aiSay(c, P('connectNow'));
+      return handOff(c, 'Срочный случай');
+    }
   }
-  if (c.card.category === 'other' && c.aiTurns < 2 && !c.card.is_emergency) return aiSay(c, P('what'));
+  if ((c.card.category === 'other' || c.card.category === 'info') && c.aiTurns < 3 && !c.card.address_text) return aiSay(c, P('what'));
   if (!where || (c.addressRejected && !c.addressRetold)) {
     if (c.addressRejected && where) c.addressRetold = true;
     else if (c.aiTurns < 4) return aiSay(c, P('where'));
@@ -194,6 +203,10 @@ export function addLine(id, role, text) {
   if (role === 'caller') {
     if (c.status === 'ai') {
       const ru = c.lang === 'ru';
+      if (/^[\s,.!?]*(allo+|alo+|алло+|ало+|алё|eshitasizmi|слышите|hello)[\s,.!?]*$/i.test(text)) {
+        aiSay(c, ru ? 'Да, слушаю вас, говорите.' : 'Ha, eshitaman, gapiring.');
+        return;
+      }
       if (/(robotmisiz|robot misan|sun’iy intellekt|сун|ты робот|вы робот|это робот|бот\b|ии\?)/i.test(text)) {
         aiSay(c, ru ? PHRASES.robot.ru : PHRASES.robot.uz);
         return handOff(c, 'Звонящий спросил, робот ли это');
@@ -201,6 +214,7 @@ export function addLine(id, role, text) {
       // Если ответ готовится дольше секунды, звучит короткое «Xo‘p, tushundim…», как у живого оператора
       const n = c.transcript.length;
       clearTimeout(fillers.get(c.id));
+      if (text.trim().split(/\s+/).length >= 3)
       fillers.set(c.id, setTimeout(() => {
         if (c.status === 'ai' && c.transcript.length === n) {
           const list = ru ? PHRASES.filler.ru : PHRASES.filler.uz;
