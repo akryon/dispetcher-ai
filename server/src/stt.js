@@ -13,7 +13,7 @@ function log(event, extra = {}) {
 
 // Потоковое распознавание речи: браузер шлёт PCM 16 кГц моно, сервер пересылает в ElevenLabs.
 // Ключ API никогда не уходит в браузер.
-export function createSttSession({ lang = 'uz', onFinal, onPartial, onError }) {
+export function createSttSession({ lang = 'uz', onFinal, onPartial, onError, accurate = process.env.STT_ACCURATE !== 'off' }) {
   const params = new URLSearchParams({
     model_id: MODEL,
     audio_format: 'pcm_16000',
@@ -36,6 +36,9 @@ export function createSttSession({ lang = 'uz', onFinal, onPartial, onError }) {
   const queue = [];
   let closed = false;
   let chunks = 0;
+  // Звук текущей фразы: после её завершения отправляем в точную (не потоковую) модель
+  let utter = [];
+  let utterBytes = 0;
   // Принудительное завершение фразы: если промежуточный текст не меняется ~0.9 с, фиксируем его,
   // не дожидаясь тишины (при фоновом шуме тишины может не быть вовсе)
   let partial = '', partialAt = 0, forced = false;
@@ -68,7 +71,15 @@ export function createSttSession({ lang = 'uz', onFinal, onPartial, onError }) {
     }
     else if (m.message_type === 'committed_transcript') {
       partial = ''; forced = false;
-      if (m.text?.trim()) { log('committed', { chars: m.text.length }); onFinal?.(m.text.trim()); }
+      const pcm = Buffer.concat(utter); utter = []; utterBytes = 0;
+      if (!m.text?.trim()) return;
+      log('committed', { chars: m.text.length });
+      if (!accurate || pcm.length < 3200) return onFinal?.(m.text.trim());
+      const t0 = Date.now();
+      transcribeAccurate(pcm, lang).then((text) => {
+        log('accurate', { ms: Date.now() - t0, ok: Boolean(text) });
+        onFinal?.((text || m.text).trim());
+      });
     }
     else if (m.message_type && m.message_type !== 'partial_transcript' && m.message_type !== 'committed_transcript') {
       log('message', { type: m.message_type, detail: JSON.stringify(m).slice(0, 300) });
@@ -82,6 +93,7 @@ export function createSttSession({ lang = 'uz', onFinal, onPartial, onError }) {
     sendAudio(buf) {
       if (closed) return;
       chunks++;
+      if (utterBytes < 16000 * 2 * 30) { utter.push(Buffer.from(buf)); utterBytes += buf.byteLength; }
       const msg = JSON.stringify({ message_type: 'input_audio_chunk', audio_base_64: Buffer.from(buf).toString('base64'), commit: false, sample_rate: 16000 });
       try {
         if (ws.readyState === 1) ws.send(msg);
@@ -90,4 +102,28 @@ export function createSttSession({ lang = 'uz', onFinal, onPartial, onError }) {
     },
     close() { closed = true; clearInterval(timer); try { ws.close(); } catch {} },
   };
+}
+
+// ---------- Точное распознавание законченной фразы (Scribe, не потоковый) ----------
+export function pcmToWav(pcm, rate = 16000) {
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVE', 8); h.write('fmt ', 12);
+  h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(rate, 24);
+  h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+}
+
+export async function transcribeAccurate(audio, lang = 'uz', { wav = true, mime = 'audio/wav', code } = {}) {
+  if (!KEY) return null;
+  try {
+    const form = new FormData();
+    form.append('model_id', process.env.ELEVENLABS_STT_BATCH_MODEL || 'scribe_v2');
+    form.append('language_code', code || (lang === 'ru' ? 'rus' : 'uzb'));
+    form.append('tag_audio_events', 'true');
+    form.append('file', new Blob([wav ? pcmToWav(audio) : audio], { type: mime }), wav ? 'utterance.wav' : 'utterance.bin');
+    const res = await fetch('https://api.elevenlabs.io/v1/speech-to-text', { method: 'POST', headers: { 'xi-api-key': KEY }, body: form, signal: AbortSignal.timeout(6000) });
+    if (!res.ok) { log('accurate_error', { status: res.status, body: (await res.text()).slice(0, 200) }); return null; }
+    const data = await res.json();
+    return data.text || null;
+  } catch (e) { log('accurate_error', { error: e.message }); return null; }
 }

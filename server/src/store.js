@@ -138,7 +138,7 @@ function aiFirstLineTurn(c) {
   if (urgent && !zone) {
     // При угрозе жизни — один быстрый вопрос про адрес (без него службы не доедут), затем сразу к человеку
     if (!hasAddress && !c.urgentAsked && !/operator|оператор/i.test(last)) {
-      c.urgentAsked = true;
+      c.urgentAsked = c.transcript.length;
       return aiSay(c, L === 'ru' ? 'Понял. Быстро назовите адрес!' : 'Tushundim. Tezda manzilni ayting!');
     }
     aiSay(c, P('connectNow'));
@@ -257,6 +257,7 @@ function scheduleExtract(c) {
 }
 
 async function runExtract(c) {
+  const callerCount = c.transcript.filter((l) => l.role === 'caller').length;
   const zone = c.zoneId && state.zones.find((z) => z.id === c.zoneId);
   const callerText = c.transcript.filter((l) => l.role === 'caller').map((l) => l.text).join(' ');
   // Справочник СОАТО: регион, район, махалля с исправлением ошибок распознавания
@@ -288,6 +289,8 @@ async function runExtract(c) {
   }
   findDuplicate(c);
   emit();
+  // Если пока шёл анализ, звонящий сказал ещё что-то — отвечаем уже на свежий анализ, а не на этот
+  if (c.transcript.filter((l) => l.role === 'caller').length !== callerCount) return;
   aiFirstLineTurn(c);
 }
 

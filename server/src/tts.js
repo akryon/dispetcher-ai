@@ -24,3 +24,13 @@ export async function synthesize(text) {
   }
   return null;
 }
+
+// Синтез в сыром PCM 16 кГц (для самопроверки распознавания)
+export async function synthesizePcm(text) {
+  if (!KEY) return null;
+  const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICE}?output_format=pcm_16000`, {
+    method: 'POST', headers: { 'xi-api-key': KEY, 'content-type': 'application/json' },
+    body: JSON.stringify({ text, model_id: MODELS[0] }),
+  });
+  return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
+}

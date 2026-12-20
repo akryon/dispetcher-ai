@@ -7,8 +7,8 @@ import { WebSocketServer } from 'ws';
 import * as store from './store.js';
 import { SCRIPTS, playScript, seedBackground } from './demo.js';
 import { aiEnabled } from './extract.js';
-import { createSttSession, sttEnabled, sttLog } from './stt.js';
-import { synthesize, ttsEnabled } from './tts.js';
+import { createSttSession, sttEnabled, sttLog, transcribeAccurate } from './stt.js';
+import { synthesize, synthesizePcm, ttsEnabled } from './tts.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -27,6 +27,29 @@ app.use((req, res, next) => {
 app.get('/api/health', (req, res) => res.json({ ok: true, ai: aiEnabled(), stt: sttEnabled(), tts: ttsEnabled() }));
 app.get('/api/scripts', (req, res) => res.json(SCRIPTS.map(({ id, label, lang }) => ({ id, label, lang }))));
 app.get('/api/debug/stt', (req, res) => res.json(sttLog));
+// Самопроверка распознавания: голос ИИ произносит фиксированные фразы, сравниваем модели и коды языка
+const SELFTEST = ['Ko‘chada uy yonyapti', 'Yo‘lda avariya bo‘ldi, odam yaralandi', 'Farg‘ona viloyati, Quva tumani, Mustaqillik ko‘chasi'];
+app.get('/api/debug/stt-selftest', async (req, res) => {
+  const out = [];
+  for (const phrase of SELFTEST) {
+    const pcm = await synthesizePcm(phrase);
+    if (!pcm) { out.push({ phrase, error: 'tts' }); continue; }
+    const row = { phrase };
+    for (const code of ['uzb', 'uz']) row[`batch_${code}`] = await transcribeAccurate(pcm, 'uz', { code });
+    row.realtime = await new Promise((resolve) => {
+      let got = '';
+      const sess = createSttSession({ lang: 'uz', accurate: false, onFinal: (t) => { got += t + ' '; }, onPartial: () => {}, onError: () => {} });
+      let i = 0;
+      const tick = setInterval(() => {
+        if (i < pcm.length) { sess.sendAudio(pcm.subarray(i, i + 8192)); i += 8192; }
+        else if (i < pcm.length + 16000 * 2 * 2) { sess.sendAudio(Buffer.alloc(8192)); i += 8192; }
+        else { clearInterval(tick); setTimeout(() => { sess.close(); resolve(got.trim()); }, 2500); }
+      }, 100);
+    });
+    out.push(row);
+  }
+  res.json(out);
+});
 app.get('/api/audit/verify', (req, res) => res.json(store.verifyAudit()));
 
 const dist = path.resolve(__dirname, '../../web/dist');
