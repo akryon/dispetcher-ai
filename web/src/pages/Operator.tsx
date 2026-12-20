@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, LogOut, PhoneCall, QrCode, Smartphone, X } from 'lucide-react'
+import { ChevronDown, LogOut, Moon, PhoneCall, QrCode, Smartphone, Sun, X } from 'lucide-react'
+import { useTheme } from '../lib/theme'
+import ShiftSummary from '../components/ShiftSummary'
 import { QRCodeSVG } from 'qrcode.react'
 import { fmtClock, getToken, setToken, useLive, useNow } from '../lib/live'
 import CallList from '../components/CallList'
@@ -41,6 +43,7 @@ function Console({ token, logout }: { token: string; logout: () => void }) {
   const [demoOpen, setDemoOpen] = useState(false)
   const [qr, setQr] = useState(false)
   const demoRef = useRef<HTMLDivElement>(null)
+  const [theme, setTheme] = useTheme()
 
   useEffect(() => { fetch('/api/scripts').then((r) => r.json()).then(setScripts).catch(() => {}) }, [])
   useEffect(() => {
@@ -124,6 +127,7 @@ function Console({ token, logout }: { token: string; logout: () => void }) {
 
           <Button tone="primary" onClick={() => setQr(true)}><Smartphone size={14} />Позвонить с телефона</Button>
           <span title={online ? 'Связь с сервером есть' : 'Нет связи с сервером'} className={`ml-1 size-2 rounded-full ${online ? 'bg-ok' : 'bg-p1'}`} />
+          <Button tone="ghost" size="sm" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'} title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}>{theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}</Button>
           <Button tone="ghost" size="sm" onClick={logout} aria-label="Выйти" title="Выйти"><LogOut size={14} /></Button>
         </div>
       </header>
@@ -134,7 +138,10 @@ function Console({ token, logout }: { token: string; logout: () => void }) {
       <main className="min-h-0 flex-1">
         {view === 'console' && (
           <div className="grid h-full grid-cols-[272px_minmax(0,1fr)_380px] 2xl:grid-cols-[300px_minmax(0,1fr)_420px]">
-            <aside className="min-h-0 border-r border-line bg-panel" aria-label="Очередь вызовов"><CallList calls={calls} selected={selected} onSelect={setSelected} /></aside>
+            <aside className="flex min-h-0 flex-col border-r border-line bg-panel" aria-label="Очередь вызовов">
+              <div className="min-h-0 flex-1"><CallList calls={calls} selected={selected} onSelect={setSelected} /></div>
+              <ShiftSummary snap={snap} />
+            </aside>
             <section className="min-h-0 bg-canvas">
               {current ? <CallPanel call={current} send={send} /> : (
                 <Empty icon={<PhoneCall size={18} />} title="Сейчас нет вызовов" hint="Покажите систему на демо-сценарии или позвоните с телефона по QR-коду."

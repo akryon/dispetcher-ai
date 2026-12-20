@@ -8,23 +8,65 @@
   --font-sans: 'Golos Text Variable', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
 
-  --color-canvas: #0b0c0e;
-  --color-panel: #121417;
-  --color-raised: #181b1f;
-  --color-hover: #1f2328;
-  --color-line: rgb(255 255 255 / 0.07);
-  --color-line-strong: rgb(255 255 255 / 0.13);
+  --color-canvas: var(--c-canvas);
+  --color-panel: var(--c-panel);
+  --color-raised: var(--c-raised);
+  --color-hover: var(--c-hover);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+  --color-fg: var(--c-fg);
+  --color-fg-muted: var(--c-fg-muted);
+  --color-fg-faint: var(--c-fg-faint);
+  --color-p1: var(--c-p1);
+  --color-p2: var(--c-p2);
+  --color-p3: var(--c-p3);
+  --color-ai: var(--c-ai);
+  --color-ok: var(--c-ok);
+  --color-info: var(--c-info);
+  --color-bar: var(--c-bar);
+}
 
-  --color-fg: #e9ebee;
-  --color-fg-muted: #a1a7ae;
-  --color-fg-faint: #6c737b;
-
-  --color-p1: #f0525a;
-  --color-p2: #f2a93b;
-  --color-p3: #8c95a1;
-  --color-ai: #3fd0bd;
-  --color-ok: #4ad295;
-  --color-info: #6aa8ff;
+/* Тёмная тема: светлый графит, панели заметно отделены от фона */
+:root {
+  color-scheme: dark;
+  --c-canvas: #16181c;
+  --c-panel: #1d2025;
+  --c-raised: #262a30;
+  --c-hover: #2d3239;
+  --c-line: rgb(255 255 255 / 0.08);
+  --c-line-strong: rgb(255 255 255 / 0.15);
+  --c-fg: #eceef1;
+  --c-fg-muted: #aab0b7;
+  --c-fg-faint: #7c838b;
+  --c-p1: #f25c64;
+  --c-p2: #f2ad45;
+  --c-p3: #8f98a3;
+  --c-ai: #44d3c0;
+  --c-ok: #52d49a;
+  --c-info: #74aeff;
+  --c-bar: #454b54;
+  --c-marker-ring: #16181c;
+}
+/* Светлая тема: для дневного зала и проектора */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --c-canvas: #eceef1;
+  --c-panel: #ffffff;
+  --c-raised: #f3f4f6;
+  --c-hover: #e7e9ed;
+  --c-line: rgb(16 22 30 / 0.09);
+  --c-line-strong: rgb(16 22 30 / 0.17);
+  --c-fg: #14181d;
+  --c-fg-muted: #4a515a;
+  --c-fg-faint: #7f868f;
+  --c-p1: #d9363f;
+  --c-p2: #c47a0c;
+  --c-p3: #6e7782;
+  --c-ai: #0c9886;
+  --c-ok: #16935b;
+  --c-info: #2d6bd4;
+  --c-bar: #c9cdd3;
+  --c-marker-ring: #ffffff;
 }
 
 html, body, #root { height: 100%; }
@@ -35,26 +77,26 @@ body {
   font-feature-settings: 'tnum' 1;
   -webkit-font-smoothing: antialiased;
 }
-::selection { background: rgb(106 168 255 / 0.35); }
+::selection { background: color-mix(in srgb, var(--c-info) 35%, transparent); }
 
 /* Микро-подписи как на пультах: мелко, заглавными, с разрядкой */
 .label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-fg-faint); font-weight: 500; }
 .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 
 /* Тонкие полосы прокрутки */
-* { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.12) transparent; }
+* { scrollbar-width: thin; scrollbar-color: var(--c-line-strong) transparent; }
 
 /* Фокус с клавиатуры виден всегда */
 :focus-visible { outline: 2px solid var(--color-info); outline-offset: 2px; border-radius: 6px; }
 
-.leaflet-container { background: #111316; font-family: inherit; }
-.leaflet-control-attribution { font-size: 10px; background: rgb(11 12 14 / 0.75) !important; color: var(--color-fg-faint) !important; }
+.leaflet-container { background: var(--c-canvas); font-family: inherit; }
+.leaflet-control-attribution { font-size: 10px; background: color-mix(in srgb, var(--c-panel) 80%, transparent) !important; color: var(--color-fg-faint) !important; }
 .leaflet-control-attribution a { color: var(--color-fg-muted) !important; }
-.leaflet-tooltip { background: #181b1f; color: var(--color-fg); border: 1px solid rgb(255 255 255 / 0.13); border-radius: 6px; font-size: 12px; box-shadow: none; padding: 3px 7px; }
+.leaflet-tooltip { background: var(--c-raised); color: var(--color-fg); border: 1px solid var(--c-line-strong); border-radius: 6px; font-size: 12px; box-shadow: none; padding: 3px 7px; }
 .leaflet-tooltip-top:before, .leaflet-tooltip-bottom:before { display: none; }
 
 /* Пульсация входящего вызова */
-@keyframes ring { 0% { box-shadow: 0 0 0 0 rgb(240 82 90 / 0.5) } 100% { box-shadow: 0 0 0 10px rgb(240 82 90 / 0) } }
+@keyframes ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-p1) 50%, transparent) } 100% { box-shadow: 0 0 0 10px transparent } }
 .ringing { animation: ring 1.4s ease-out infinite; }
 /* Голос ИИ / звонящего: «эквалайзер» */
 @keyframes bar { 0%, 100% { transform: scaleY(.3) } 50% { transform: scaleY(1) } }

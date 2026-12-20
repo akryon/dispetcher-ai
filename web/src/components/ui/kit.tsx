@@ -19,7 +19,7 @@ export function Panel({ title, right, children, className = '', bodyClass = '' }
 type Tone = 'default' | 'primary' | 'danger' | 'ghost' | 'ai'
 const TONE: Record<Tone, string> = {
   default: 'bg-raised text-fg ring-1 ring-line-strong hover:bg-hover',
-  primary: 'bg-fg text-canvas hover:bg-white',
+  primary: 'bg-fg text-canvas hover:opacity-90',
   danger: 'bg-p1 text-white hover:brightness-110',
   ghost: 'text-fg-muted hover:bg-hover hover:text-fg',
   ai: 'bg-ai/12 text-ai ring-1 ring-ai/35 hover:bg-ai/20',

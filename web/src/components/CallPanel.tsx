@@ -3,6 +3,7 @@ import { ArrowUp, Bot, CornerDownLeft, Headset, MapPin, PhoneOff, Satellite } fr
 import type { Call } from '../lib/types'
 import { fmtDur, useNow } from '../lib/live'
 import { Button } from './ui/kit'
+import CallInsights from './CallInsights'
 
 const SOURCE: Record<string, string> = { demo: 'демо-сценарий', 'web-phone': 'веб-телефон', sip: 'телефонная линия' }
 
@@ -19,7 +20,7 @@ function highlight(text: string): ReactNode[] {
   let i = 0
   marks.forEach((m, k) => {
     if (m.s > i) out.push(text.slice(i, m.s))
-    out.push(<mark key={k} className={`rounded-sm bg-transparent px-0.5 font-medium ${m.kind === 'd' ? 'text-p1 shadow-[inset_0_-2px_0_rgb(240_82_90/0.45)]' : 'text-ai shadow-[inset_0_-2px_0_rgb(63_208_189/0.4)]'}`}>{text.slice(m.s, m.e)}</mark>)
+    out.push(<mark key={k} className={`rounded-sm bg-transparent px-0.5 font-medium ${m.kind === 'd' ? 'text-p1 shadow-[inset_0_-2px_0_color-mix(in_srgb,var(--c-p1)_45%,transparent)]' : 'text-ai shadow-[inset_0_-2px_0_color-mix(in_srgb,var(--c-ai)_40%,transparent)]'}`}>{text.slice(m.s, m.e)}</mark>)
     i = m.e
   })
   if (i < text.length) out.push(text.slice(i))
@@ -96,8 +97,9 @@ export default function CallPanel({ call, send }: { call: Call; send: (m: Record
         ))}
       </div>
 
+      <div className="flex min-h-0 flex-1">
       {/* Расшифровка разговора: как журнал, а не чат */}
-      <div ref={box} className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+      <div ref={box} className="min-h-0 min-w-0 flex-1 overflow-y-auto px-6 py-4">
         {call.transcript.length === 0 && !call.partial && <p className="py-6 text-sm text-fg-faint">Ждём первую фразу звонящего…</p>}
         <ol className="space-y-0.5">
           {call.transcript.map((l, i) => {
@@ -127,6 +129,8 @@ export default function CallPanel({ call, send }: { call: Call; send: (m: Record
             </li>
           )}
         </ol>
+      </div>
+      <aside className="hidden w-[260px] shrink-0 border-l border-line bg-panel/60 xl:block" aria-label="Протокол и ход обработки"><CallInsights call={call} /></aside>
       </div>
 
       {live && (

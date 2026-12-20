@@ -2,6 +2,7 @@ import { MapContainer, TileLayer, CircleMarker, Circle, Tooltip, useMap } from '
 import { useEffect } from 'react'
 import type { Call, Incident, Zone, Point } from '../lib/types'
 import { CATEGORY } from '../lib/types'
+import { useTheme } from '../lib/theme'
 
 const TASHKENT: [number, number] = [41.3, 69.26]
 
@@ -26,11 +27,14 @@ function Resize() {
 export default function MapView({ incidents, zones, call, focus, zoom = 11, className = '' }: {
   incidents: Incident[]; zones: Zone[]; call?: Call | null; focus?: Point | null; zoom?: number; className?: string
 }) {
+  const [theme] = useTheme()
+  const base = theme === 'light' ? 'World_Light_Gray' : 'World_Dark_Gray'
+  const ring = theme === 'light' ? '#ffffff' : '#16181c'
   return (
     <div className={`h-full w-full overflow-hidden ${className}`}>
       <MapContainer center={TASHKENT} zoom={zoom} zoomControl={false} style={{ height: '100%', width: '100%' }}>
-        <TileLayer url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}" attribution="Tiles &copy; Esri" maxZoom={16} />
-        <TileLayer url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}" maxZoom={16} />
+        <TileLayer key={base} url={`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${base}_Base/MapServer/tile/{z}/{y}/{x}`} attribution="Tiles &copy; Esri" maxZoom={16} />
+        <TileLayer key={base + 'r'} url={`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${base}_Reference/MapServer/tile/{z}/{y}/{x}`} maxZoom={16} />
         {zones.filter((z) => z.active).map((z) => (
           <Circle key={z.id} center={[z.center.lat, z.center.lng]} radius={z.radius}
             pathOptions={{ color: '#f0525a', fillColor: '#f0525a', fillOpacity: 0.08, weight: 1.5, dashArray: '4 5' }}>
@@ -39,7 +43,7 @@ export default function MapView({ incidents, zones, call, focus, zoom = 11, clas
         ))}
         {incidents.filter((i) => i.location).map((i) => (
           <CircleMarker key={i.id} center={[i.location!.lat, i.location!.lng]} radius={i.priority === 1 ? 7 : 5.5}
-            pathOptions={{ color: '#0b0c0e', weight: 2, fillColor: CATEGORY[i.category]?.color ?? '#8c95a1', fillOpacity: 1 }}>
+            pathOptions={{ color: ring, weight: 2, fillColor: CATEGORY[i.category]?.color ?? '#8c95a1', fillOpacity: 1 }}>
             <Tooltip>{i.id} · {i.title}</Tooltip>
           </CircleMarker>
         ))}
@@ -49,7 +53,7 @@ export default function MapView({ incidents, zones, call, focus, zoom = 11, clas
           </CircleMarker>
         )}
         {call?.speechLoc && (
-          <CircleMarker center={[call.speechLoc.lat, call.speechLoc.lng]} radius={8} pathOptions={{ color: '#e9ebee', weight: 2, fillColor: '#3fd0bd', fillOpacity: 0.9 }}>
+          <CircleMarker center={[call.speechLoc.lat, call.speechLoc.lng]} radius={8} pathOptions={{ color: ring, weight: 2.5, fillColor: '#2bbfac', fillOpacity: 0.9 }}>
             <Tooltip permanent direction="bottom" offset={[0, 6]}>Из речи</Tooltip>
           </CircleMarker>
         )}

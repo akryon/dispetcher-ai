@@ -36,16 +36,16 @@ function HourChart({ hours }: { hours: Hour[] }) {
   return (
     <div className="relative">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Прогноз звонков и операторов по часам" onMouseLeave={() => setHover(null)}>
-        {ticks.map((t) => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="rgb(255 255 255 / 0.06)" /><text x={L - 8} y={y(t) + 4} textAnchor="end" className="fill-fg-faint" fontSize="10" fontFamily="var(--font-mono)">{t}</text></g>)}
+        {ticks.map((t) => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--c-line)" /><text x={L - 8} y={y(t) + 4} textAnchor="end" className="fill-fg-faint" fontSize="10" fontFamily="var(--font-mono)">{t}</text></g>)}
         {hours.map((h, i) => (
           <g key={h.h} onMouseEnter={() => setHover(i)}>
-            <rect x={L + i * bw} y={T} width={bw} height={H - T - B} fill={hover === i ? 'rgb(255 255 255 / 0.04)' : 'transparent'} />
-            <rect x={L + i * bw + bw * 0.2} y={y(h.calls)} width={bw * 0.6} height={H - B - y(h.calls)} rx="2" fill={hover === i ? '#a1a7ae' : '#3a4048'} />
+            <rect x={L + i * bw} y={T} width={bw} height={H - T - B} fill={hover === i ? 'var(--c-hover)' : 'transparent'} />
+            <rect x={L + i * bw + bw * 0.2} y={y(h.calls)} width={bw * 0.6} height={H - B - y(h.calls)} rx="2" fill={hover === i ? 'var(--c-fg-faint)' : 'var(--c-bar)'} />
             {h.h % 3 === 0 && <text x={L + i * bw + bw / 2} y={H - 10} textAnchor="middle" className="fill-fg-faint" fontSize="10" fontFamily="var(--font-mono)">{String(h.h).padStart(2, '0')}</text>}
           </g>
         ))}
-        <path d={step('agentsNow')} fill="none" stroke="#f2a93b" strokeWidth="2" />
-        <path d={step('agentsAI')} fill="none" stroke="#3fd0bd" strokeWidth="2" />
+        <path d={step('agentsNow')} fill="none" stroke="var(--c-p2)" strokeWidth="2" />
+        <path d={step('agentsAI')} fill="none" stroke="var(--c-ai)" strokeWidth="2" />
         <text x={W - R + 6} y={ya(hours[23].agentsNow) + 4} fontSize="10" className="fill-p2" fontFamily="var(--font-mono)">{hours[23].agentsNow}</text>
         <text x={W - R + 6} y={ya(hours[23].agentsAI) + 4} fontSize="10" className="fill-ai" fontFamily="var(--font-mono)">{hours[23].agentsAI}</text>
       </svg>
@@ -91,7 +91,7 @@ export default function ForecastView() {
         <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           <Panel title="Звонки и операторы по часам" className="border" right={
             <div className="flex items-center gap-4 text-xs text-fg-muted">
-              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2 rounded-sm bg-[#3a4048]" />звонки</span>
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2 rounded-sm bg-bar" />звонки</span>
               <span className="flex items-center gap-1.5"><span className="h-0.5 w-3 bg-p2" />операторов нужно сейчас</span>
               <span className="flex items-center gap-1.5"><span className="h-0.5 w-3 bg-ai" />с Dispetcher AI</span>
             </div>}>
