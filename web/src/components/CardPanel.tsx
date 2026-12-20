@@ -84,7 +84,7 @@ export default function CardPanel({ call, send }: { call: Call; send: (m: Record
         </Row>
         {c.district && <Row k="Район">{c.district}</Row>}
         {c.victims && (c.victims.count || c.victims.conscious || c.victims.age) && (
-          <Row k="Пострадавшие">{c.victims.count ?? '?'} чел.{c.victims.age ? `, ${c.victims.age}` : ''} <span className="text-fg-faint">· сознание {yn(c.victims.conscious)} · дыхание {yn(c.victims.breathing)}</span></Row>
+          <Row k="Люди">{c.victims.count ?? '?'} чел.{c.victims.age ? `, ${c.victims.age}` : ''} <span className="text-fg-faint">· сознание {yn(c.victims.conscious)} · дыхание {yn(c.victims.breathing)}</span></Row>
         )}
         {(c.weapons || (c.danger_signals?.length ?? 0) > 0) && (
           <Row k="Опасность">
