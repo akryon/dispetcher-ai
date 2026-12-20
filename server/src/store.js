@@ -257,10 +257,11 @@ async function runExtract(c) {
     const hit = (await geocodeOnline(q1)) || (await geocodeOnline(`${place.district}, ${place.region}`));
     if (hit) c.speechLoc = { ...hit, name: place.label, district: place.district, source: 'osm' };
   }
+  if (!card.address_text && place && !c.speechLoc) c.card.address_text = place.label;
   if (!card.address_text && c.speechLoc) {
     // Для переспроса используем слова самого звонящего, а не название из справочника
     const line = c.transcript.filter((l) => l.role === 'caller' && geocode(l.text)).at(-1);
-    if (line) c.card.address_text = line.text.replace(/[.!?]+$/, '');
+    if (line) c.card.address_text = place?.label || line.text.replace(/[.!?]+$/, '');
   }
   if (c.gps && c.speechLoc) {
     const d = Math.round(distanceM(c.gps, c.speechLoc));
