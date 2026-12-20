@@ -74,6 +74,9 @@ wss.on('connection', (ws, req) => {
         const call = store.createCall({ source: 'web-phone', lang: m.lang === 'ru' ? 'ru' : 'uz', gps, label: 'Звонок с телефона' });
         myCallId = call.id;
         send({ type: 'call', data: { id: call.id, status: call.status, transcript: call.transcript } });
+        // Приветствие ИИ создаётся вместе со звонком, поэтому его голос досылаем отдельно
+        const greet = call.transcript.find((l) => l.role === 'ai');
+        if (greet && ttsEnabled()) synthesize(greet.text).then((audio) => audio && send({ type: 'audio', mime: 'audio/mpeg', data: audio }));
         if (sttEnabled()) {
           stt = createSttSession({
             lang: call.lang,
