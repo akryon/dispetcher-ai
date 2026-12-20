@@ -1,7 +1,8 @@
 import { Bot, Headset, PhoneIncoming } from 'lucide-react'
 import type { Call } from '../lib/types'
-import { CATEGORY } from '../lib/types'
+import { CATEGORY, catName } from '../lib/types'
 import { fmtDur, fmtTime, useNow } from '../lib/live'
+import { pick, tr } from '../lib/i18n'
 
 // Очередь живёт в «рамке» интерфейса (30%): тёмно-синий фон, светлый текст
 const GROUPS: { key: string; title: string; match: (c: Call) => boolean }[] = [
@@ -20,8 +21,8 @@ export default function CallList({ calls, selected, onSelect }: { calls: Call[];
     <div className="h-full overflow-y-auto px-3 pb-3">
       {live.length === 0 && (
         <div className="mt-3 rounded-lg border border-dashed border-nav-line px-3 py-4 text-center">
-          <div className="text-[13px] text-nav-fg">Новых вызовов нет</div>
-          <div className="mt-0.5 text-xs text-nav-muted">Новый звонок появится здесь</div>
+          <div className="text-[13px] text-nav-fg">{tr('Новых вызовов нет')}</div>
+          <div className="mt-0.5 text-xs text-nav-muted">{tr('Новый звонок появится здесь')}</div>
         </div>
       )}
       {GROUPS.map((g) => {
@@ -31,7 +32,7 @@ export default function CallList({ calls, selected, onSelect }: { calls: Call[];
         return (
           <section key={g.key} className="mt-4">
             <h3 className="mb-1.5 flex items-center justify-between px-2 text-xs text-nav-muted">
-              <span>{g.title}</span><span className="num">{items.length}</span>
+              <span>{tr(g.title)}</span><span className="num">{items.length}</span>
             </h3>
             <ul className="space-y-0.5">
               {items.map((c) => {
@@ -47,8 +48,8 @@ export default function CallList({ calls, selected, onSelect }: { calls: Call[];
                         </span>
                       ) : <span className="mx-[11px] size-1.5 shrink-0 rounded-full" style={{ background: pColor(c.card?.priority) }} />}
                       <span className="min-w-0 flex-1">
-                        <span className={`block truncate text-[13px] ${sel || isLive ? 'font-medium text-nav-fg' : 'text-nav-fg/85'}`}>{c.card?.title || (cat ? cat.ru : 'Идёт анализ…')}</span>
-                        <span className="block truncate text-xs text-nav-muted">{c.speechLoc?.district || c.card?.district || c.speechLoc?.name || (c.lang === 'ru' ? 'русский' : 'oʻzbekcha')}</span>
+                        <span className={`block truncate text-[13px] ${sel || isLive ? 'font-medium text-nav-fg' : 'text-nav-fg/85'}`}>{pick(c.card, 'title') || (cat ? catName(c.card!.category) : tr('Идёт анализ…'))}</span>
+                        <span className="block truncate text-xs text-nav-muted">{c.speechLoc?.district || c.card?.district || c.speechLoc?.name || (c.lang === 'ru' ? tr('русский') : 'oʻzbekcha')}</span>
                       </span>
                       <span className="num shrink-0 self-start pt-0.5 text-[11px] text-nav-muted">{isLive ? fmtDur(now - c.startedAt) : fmtTime(c.startedAt)}</span>
                     </button>

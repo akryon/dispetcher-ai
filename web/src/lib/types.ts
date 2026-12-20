@@ -1,3 +1,5 @@
+import { tr } from './i18n'
+
 export type Role = 'caller' | 'operator' | 'ai'
 export type Line = { role: Role; text: string; t: number; filler?: boolean; hold?: boolean }
 export type Point = { lat: number; lng: number; accuracy?: number; name?: string; district?: string; source?: string }
@@ -75,6 +77,9 @@ export type Snapshot = {
   settings: { aiFirstLine: boolean }
   ts: number
 }
+
+export const catName = (k: string) => tr(CATEGORY[k]?.ru ?? 'Другое')
+export const svcName = (s: number) => tr(SERVICE[s]?.ru ?? '')
 
 export const CATEGORY: Record<string, { ru: string; color: string }> = {
   medical: { ru: 'Медпомощь', color: '#5fb3d9' },

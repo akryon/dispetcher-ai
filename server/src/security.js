@@ -36,7 +36,8 @@ const loginLimit = limiter(5, 60_000);
 export function login(req, password) {
   const ip = clientIp(req);
   if (!loginLimit(ip)) {
-    store.securityEvent('high', 'Подбор пароля оператора', `Слишком много попыток входа с ${maskIp(ip)}. Вход с этого адреса временно заблокирован.`);
+    store.securityEvent('high', 'Подбор пароля оператора', `Слишком много попыток входа с ${maskIp(ip)}. Вход с этого адреса временно заблокирован.`,
+      { title: 'Operator parolini tanlash', details: `${maskIp(ip)} manzilidan juda ko‘p kirish urinishlari. Bu manzildan kirish vaqtincha bloklandi.` });
     store.audit('auth', 'login.blocked', { ip: maskIp(ip) });
     return { ok: false, error: 'Слишком много попыток. Подождите минуту.' };
   }
@@ -72,11 +73,13 @@ let active = 0;
 export function admitCall(req) {
   const ip = clientIp(req);
   if (active >= Number(process.env.MAX_CONCURRENT_CALLS || 25)) {
-    report(ip, 'Перегрузка линии', `Одновременно ${active} звонков. Новые звонки ставятся в очередь, чтобы операторы не захлебнулись.`);
+    report(ip, 'Перегрузка линии', `Одновременно ${active} звонков. Новые звонки ставятся в очередь, чтобы операторы не захлебнулись.`,
+      { title: 'Liniya haddan tashqari yuklangan', details: `Bir vaqtda ${active} ta qo‘ng‘iroq. Yangilari navbatga qo‘yiladi.` });
     return false;
   }
   if (!callLimit(ip)) {
-    report(ip, 'TDoS-фильтр: частые звонки с одного адреса', `Адрес ${maskIp(ip)} сделал больше ${PER_IP} звонков за минуту. Звонки с него временно отклоняются, операторы их не получают.`);
+    report(ip, 'TDoS-фильтр: частые звонки с одного адреса', `Адрес ${maskIp(ip)} сделал больше ${PER_IP} звонков за минуту. Звонки с него временно отклоняются, операторы их не получают.`,
+      { title: 'TDoS-filtr: bitta manzildan tez-tez qo‘ng‘iroqlar', details: `${maskIp(ip)} manzili bir daqiqada ${PER_IP} tadan ortiq qo‘ng‘iroq qildi. Undan kelgan qo‘ng‘iroqlar vaqtincha rad etiladi.` });
     return false;
   }
   active++;
@@ -84,10 +87,10 @@ export function admitCall(req) {
 }
 export function releaseCall() { active = Math.max(0, active - 1); }
 
-function report(ip, title, details) {
+function report(ip, title, details, uz) {
   const last = reported.get(ip + title) || 0;
   if (Date.now() - last < 60_000) return;
   reported.set(ip + title, Date.now());
-  store.securityEvent('critical', title, details);
+  store.securityEvent('critical', title, details, uz);
   store.audit('tdos-guard', 'call.rejected', { ip: maskIp(ip) });
 }

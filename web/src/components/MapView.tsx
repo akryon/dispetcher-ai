@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import type { Call, Incident, Zone, Point } from '../lib/types'
 import { CATEGORY } from '../lib/types'
 import { useTheme } from '../lib/theme'
+import { pick, tr } from '../lib/i18n'
 
 const TASHKENT: [number, number] = [41.3, 69.26]
 
@@ -38,13 +39,13 @@ export default function MapView({ incidents, zones, call, focus, zoom = 11, clas
         {zones.filter((z) => z.active).map((z) => (
           <Circle key={z.id} center={[z.center.lat, z.center.lng]} radius={z.radius}
             pathOptions={{ color: '#e4543f', fillColor: '#e4543f', fillOpacity: 0.08, weight: 1.5, dashArray: '4 5' }}>
-            <Tooltip>Зона ИИ-линии: {z.title}</Tooltip>
+            <Tooltip>{tr('Зона ИИ-линии: {z}', { z: pick(z, 'title') })}</Tooltip>
           </Circle>
         ))}
         {incidents.filter((i) => i.location).map((i) => (
           <CircleMarker key={i.id} center={[i.location!.lat, i.location!.lng]} radius={i.priority === 1 ? 7 : 5.5}
             pathOptions={{ color: ring, weight: 2, fillColor: CATEGORY[i.category]?.color ?? '#8c95a1', fillOpacity: 1 }}>
-            <Tooltip>{i.id} · {i.title}</Tooltip>
+            <Tooltip>{i.id} · {pick(i, 'title')}</Tooltip>
           </CircleMarker>
         ))}
         {call?.gps && (
@@ -54,7 +55,7 @@ export default function MapView({ incidents, zones, call, focus, zoom = 11, clas
         )}
         {call?.speechLoc && (
           <CircleMarker center={[call.speechLoc.lat, call.speechLoc.lng]} radius={8} pathOptions={{ color: ring, weight: 2.5, fillColor: '#2bbfac', fillOpacity: 0.9 }}>
-            <Tooltip permanent direction="bottom" offset={[0, 6]}>Из речи</Tooltip>
+            <Tooltip permanent direction="bottom" offset={[0, 6]}>{tr('Из речи')}</Tooltip>
           </CircleMarker>
         )}
         <FlyTo point={focus ?? null} />

@@ -6,17 +6,17 @@ const client = process.env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: process.e
 export const aiEnabled = () => Boolean(client);
 
 export const CATEGORIES = {
-  medical: { ru: 'Медицинская помощь', services: [103] },
-  fire: { ru: 'Пожар', services: [101, 103] },
-  traffic: { ru: 'ДТП', services: [102, 103] },
-  violent: { ru: 'Насилие / угроза жизни', services: [102, 103] },
-  property: { ru: 'Кража / имущество', services: [102] },
-  domestic: { ru: 'Семейный конфликт', services: [102] },
-  cyber_fraud: { ru: 'Кибермошенничество', services: [102] },
-  gas: { ru: 'Утечка газа', services: [104, 101] },
-  info: { ru: 'Справочный вопрос', services: [] },
-  silent: { ru: 'Молчащий звонок', services: [] },
-  other: { ru: 'Другое', services: [102] },
+  medical: { ru: 'Медицинская помощь', uz: 'Tibbiy yordam', services: [103] },
+  fire: { ru: 'Пожар', uz: 'Yong‘in', services: [101, 103] },
+  traffic: { ru: 'ДТП', uz: 'YTH', services: [102, 103] },
+  violent: { ru: 'Насилие / угроза жизни', uz: 'Zo‘ravonlik / hayotga xavf', services: [102, 103] },
+  property: { ru: 'Кража / имущество', uz: 'O‘g‘irlik / mulk', services: [102] },
+  domestic: { ru: 'Семейный конфликт', uz: 'Oilaviy janjal', services: [102] },
+  cyber_fraud: { ru: 'Кибермошенничество', uz: 'Kiberfiribgarlik', services: [102] },
+  gas: { ru: 'Утечка газа', uz: 'Gaz sizishi', services: [104, 101] },
+  info: { ru: 'Справочный вопрос', uz: 'Ma’lumot so‘rovi', services: [] },
+  silent: { ru: 'Молчащий звонок', uz: 'Jim qo‘ng‘iroq', services: [] },
+  other: { ru: 'Другое', uz: 'Boshqa', services: [102] },
 };
 
 const TOOL = {
@@ -28,6 +28,9 @@ const TOOL = {
       category: { type: 'string', enum: Object.keys(CATEGORIES) },
       title: { type: 'string', description: 'Короткий заголовок на русском, до 6 слов' },
       summary: { type: 'string', description: 'Суть для диспетчера на русском, 1-2 предложения' },
+      title_uz: { type: 'string', description: 'Тот же заголовок на узбекском (латиница), до 6 слов' },
+      summary_uz: { type: 'string', description: 'Та же суть на узбекском (латиница), 1-2 предложения' },
+      danger_signals_uz: { type: 'array', items: { type: 'string' }, description: 'Те же признаки угрозы на узбекском (латиница)' },
       address_text: { type: 'string', description: 'Адрес или ориентир так, как назвал звонящий; пусто, если не назван' },
       victims: {
         type: 'object',
@@ -59,7 +62,7 @@ const TOOL = {
       caller_language: { type: 'string', enum: ['uz', 'ru', 'other'] },
       confidence: { type: 'number', description: '0..1' },
     },
-    required: ['category', 'title', 'summary', 'priority', 'services', 'is_emergency', 'next_question_ru', 'caller_language', 'confidence'],
+    required: ['category', 'title', 'summary', 'title_uz', 'summary_uz', 'priority', 'services', 'is_emergency', 'next_question_ru', 'caller_language', 'confidence'],
   },
 };
 
@@ -127,11 +130,14 @@ function ruleBased(transcript) {
   return {
     category: cat,
     title: CATEGORIES[cat].ru,
+    title_uz: CATEGORIES[cat].uz,
     summary: callerText.slice(0, 160) || 'Звонящий молчит',
+    summary_uz: callerText.slice(0, 160) || 'Qo‘ng‘iroq qiluvchi jim',
     address_text: '',
     victims: {},
     weapons: /(pichoq|qurol|нож|оружие|пистолет)/i.test(t),
     danger_signals: lifeThreat ? ['Возможная угроза жизни'] : [],
+    danger_signals_uz: lifeThreat ? ['Hayotga xavf bo‘lishi mumkin'] : [],
     priority,
     services: CATEGORIES[cat].services,
     is_emergency: cat !== 'info',
@@ -146,15 +152,15 @@ function ruleBased(transcript) {
 }
 
 const NEXT_Q = {
-  medical: { ru: 'Человек в сознании? Дышит?', uz: 'Odam hushidami? Nafas olyaptimi?' },
-  fire: { ru: 'Остались ли люди внутри?', uz: 'Ichkarida odamlar qoldimi?' },
-  traffic: { ru: 'Есть пострадавшие? Сколько?', uz: 'Jabrlanganlar bormi? Nechta?' },
-  violent: { ru: 'Нападающий ещё рядом? Есть оружие?', uz: 'Hujumchi hali yoningizdami? Qurol bormi?' },
-  domestic: { ru: 'Вам сейчас угрожает опасность? Есть дети рядом?', uz: 'Hozir sizga xavf bormi? Yoningizda bolalar bormi?' },
-  cyber_fraud: { ru: 'Назовите номер карты, на которую ушли деньги, и время перевода', uz: 'Pul o‘tgan karta raqamini va vaqtini ayting' },
-  gas: { ru: 'Покиньте помещение. Не включайте свет. Точный адрес?', uz: 'Xonadan chiqing, chiroqni yoqmang. Aniq manzil?' },
-  property: { ru: 'Когда это произошло? Подозреваемый ещё рядом?', uz: 'Qachon sodir bo‘ldi? Gumonlanuvchi hali yaqindami?' },
-  info: { ru: 'Дать справку и завершить звонок', uz: 'Ma’lumot berish va qo‘ng‘iroqni yakunlash' },
-  silent: { ru: 'Если не можете говорить, нажмите любую кнопку на телефоне', uz: 'Gapira olmasangiz, telefondagi istalgan tugmani bosing' },
-  other: { ru: 'Что случилось и где вы находитесь?', uz: 'Nima bo‘ldi va qayerdasiz?' },
+  medical: { ru: 'Человек в сознании? Дышит?', uz: 'Tibbiy yordam', uz: 'Odam hushidami? Nafas olyaptimi?' },
+  fire: { ru: 'Остались ли люди внутри?', uz: 'Yong‘in', uz: 'Ichkarida odamlar qoldimi?' },
+  traffic: { ru: 'Есть пострадавшие? Сколько?', uz: 'YTH', uz: 'Jabrlanganlar bormi? Nechta?' },
+  violent: { ru: 'Нападающий ещё рядом? Есть оружие?', uz: 'Zo‘ravonlik / hayotga xavf', uz: 'Hujumchi hali yoningizdami? Qurol bormi?' },
+  domestic: { ru: 'Вам сейчас угрожает опасность? Есть дети рядом?', uz: 'Oilaviy janjal', uz: 'Hozir sizga xavf bormi? Yoningizda bolalar bormi?' },
+  cyber_fraud: { ru: 'Назовите номер карты, на которую ушли деньги, и время перевода', uz: 'Kiberfiribgarlik', uz: 'Pul o‘tgan karta raqamini va vaqtini ayting' },
+  gas: { ru: 'Покиньте помещение. Не включайте свет. Точный адрес?', uz: 'Gaz sizishi', uz: 'Xonadan chiqing, chiroqni yoqmang. Aniq manzil?' },
+  property: { ru: 'Когда это произошло? Подозреваемый ещё рядом?', uz: 'O‘g‘irlik / mulk', uz: 'Qachon sodir bo‘ldi? Gumonlanuvchi hali yaqindami?' },
+  info: { ru: 'Дать справку и завершить звонок', uz: 'Ma’lumot so‘rovi', uz: 'Ma’lumot berish va qo‘ng‘iroqni yakunlash' },
+  silent: { ru: 'Если не можете говорить, нажмите любую кнопку на телефоне', uz: 'Jim qo‘ng‘iroq', uz: 'Gapira olmasangiz, telefondagi istalgan tugmani bosing' },
+  other: { ru: 'Что случилось и где вы находитесь?', uz: 'Boshqa', uz: 'Nima bo‘ldi va qayerdasiz?' },
 };

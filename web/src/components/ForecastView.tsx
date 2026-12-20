@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/live'
 import { Empty, Panel } from './ui/kit'
+import { getLang, tr } from '../lib/i18n'
 
 type Hour = { h: number; calls: number; low: number; high: number; agentsNow: number; agentsAI: number }
 type Forecast = {
@@ -35,7 +36,7 @@ function HourChart({ hours }: { hours: Hour[] }) {
   const hv = hover !== null ? hours[hover] : null
   return (
     <div className="relative">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Прогноз звонков и операторов по часам" onMouseLeave={() => setHover(null)}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={tr('Прогноз звонков и операторов по часам')} onMouseLeave={() => setHover(null)}>
         {ticks.map((t) => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--c-line)" /><text x={L - 8} y={y(t) + 4} textAnchor="end" className="fill-fg-faint" fontSize="10" fontFamily="var(--font-mono)">{t}</text></g>)}
         {hours.map((h, i) => (
           <g key={h.h} onMouseEnter={() => setHover(i)}>
@@ -52,9 +53,9 @@ function HourChart({ hours }: { hours: Hour[] }) {
       {hv && (
         <div className="pointer-events-none absolute top-2 rounded-md border border-line-strong bg-raised px-3 py-2 text-xs shadow-xl" style={{ left: `${Math.min(80, ((L + hover! * bw) / W) * 100)}%` }}>
           <div className="num mb-1 text-fg">{String(hv.h).padStart(2, '0')}:00–{String(hv.h + 1).padStart(2, '0')}:00</div>
-          <div className="text-fg-muted">Звонков <span className="num text-fg">{hv.calls}</span> <span className="num text-fg-faint">({hv.low}–{hv.high})</span></div>
-          <div className="text-p2">Операторов сейчас <span className="num">{hv.agentsNow}</span></div>
-          <div className="text-ai">С Dispetcher AI <span className="num">{hv.agentsAI}</span></div>
+          <div className="text-fg-muted">{tr('Звонков')} <span className="num text-fg">{hv.calls}</span> <span className="num text-fg-faint">({hv.low}–{hv.high})</span></div>
+          <div className="text-p2">{tr('Операторов сейчас')} <span className="num">{hv.agentsNow}</span></div>
+          <div className="text-ai">{tr('с Dispetcher AI')} <span className="num">{hv.agentsAI}</span></div>
         </div>
       )}
     </div>
@@ -65,40 +66,40 @@ export default function ForecastView() {
   const [f, setF] = useState<Forecast | null>(null)
   const [err, setErr] = useState(false)
   useEffect(() => { api<Forecast>('/api/forecast').then(setF).catch(() => setErr(true)) }, [])
-  if (err) return <Empty title="Прогноз не загрузился" hint="Проверьте связь с сервером и обновите страницу." />
+  if (err) return <Empty title={tr('Прогноз не загрузился')} hint={tr('Проверьте связь с сервером и обновите страницу.')} />
   if (!f) return <div className="grid grid-cols-4 gap-px p-6">{[0, 1, 2, 3].map((i) => <div key={i} className="h-20 animate-pulse rounded bg-raised" />)}</div>
   const maxD = Math.max(...f.districts.map((d) => d.calls))
-  const date = new Date(f.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'long' })
+  const date = new Date(f.date).toLocaleDateString(getLang() === 'uz' ? 'uz-Latn-UZ' : 'ru-RU', { day: 'numeric', month: 'long', weekday: 'long' })
 
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-[1400px] px-6 py-5">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight">Прогноз нагрузки на завтра</h1>
-            <p className="mt-0.5 text-[13px] text-fg-muted">Ташкент · {date} · по истории за {f.historyDays} дней</p>
+            <h1 className="text-xl font-semibold tracking-tight">{tr('Прогноз нагрузки на завтра')}</h1>
+            <p className="mt-0.5 text-[13px] text-fg-muted">{tr('Ташкент · {d} · по истории за {n} дней', { d: date, n: f.historyDays })}</p>
           </div>
-          <p className="max-w-md text-right text-xs text-fg-faint">Цель: {f.assumptions.serviceLevel}. Модель: {f.assumptions.model}.</p>
+          <p className="max-w-md text-right text-xs text-fg-faint">{tr('Цель: {a}. Модель: {b}.', { a: tr(f.assumptions.serviceLevel), b: tr(f.assumptions.model) })}</p>
         </div>
 
         <div className="grid grid-cols-2 divide-line border border-line bg-panel md:grid-cols-4 md:divide-x">
-          <Stat k="Звонков за сутки" v={f.total.toLocaleString('ru-RU')} sub="±10% с вероятностью 80%" />
-          <Stat k="Пик" v={`${String(f.peak.h).padStart(2, '0')}:00`} sub={`${f.peak.calls} звонков в час`} />
-          <Stat k="Операторов в пик" v={`${f.peak.agents} → ${f.peak.agentsAI}`} sub="сейчас → с Dispetcher AI" accent="text-fg" />
-          <Stat k="Экономия смены" v={`−${f.savings.percent}%`} sub={`${f.savings.operatorHoursNow} → ${f.savings.operatorHoursAI} операторо-часов`} accent="text-ai" />
+          <Stat k={tr('Звонков за сутки')} v={f.total.toLocaleString('ru-RU')} sub={tr('±10% с вероятностью 80%')} />
+          <Stat k={tr('Пик')} v={`${String(f.peak.h).padStart(2, '0')}:00`} sub={tr('{n} звонков в час', { n: f.peak.calls })} />
+          <Stat k={tr('Операторов в пик')} v={`${f.peak.agents} → ${f.peak.agentsAI}`} sub={tr('сейчас → с Dispetcher AI')} accent="text-fg" />
+          <Stat k={tr('Экономия смены')} v={`−${f.savings.percent}%`} sub={tr('{a} → {b} операторо-часов', { a: f.savings.operatorHoursNow, b: f.savings.operatorHoursAI })} accent="text-ai" />
         </div>
 
         <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-          <Panel title="Звонки и операторы по часам" className="border" right={
+          <Panel title={tr('Звонки и операторы по часам')} className="border" right={
             <div className="flex items-center gap-4 text-xs text-fg-muted">
-              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2 rounded-sm bg-bar" />звонки</span>
-              <span className="flex items-center gap-1.5"><span className="h-0.5 w-3 bg-p2" />операторов нужно сейчас</span>
-              <span className="flex items-center gap-1.5"><span className="h-0.5 w-3 bg-ai" />с Dispetcher AI</span>
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2 rounded-sm bg-bar" />{tr('звонки')}</span>
+              <span className="flex items-center gap-1.5"><span className="h-0.5 w-3 bg-p2" />{tr('операторов нужно сейчас')}</span>
+              <span className="flex items-center gap-1.5"><span className="h-0.5 w-3 bg-ai" />{tr('с Dispetcher AI')}</span>
             </div>}>
             <div className="px-3 pb-2 pt-3"><HourChart hours={f.hours} /></div>
           </Panel>
 
-          <Panel title="Районы: ожидаемые звонки" className="border">
+          <Panel title={tr('Районы: ожидаемые звонки')} className="border">
             <ul className="px-4 py-2">
               {f.districts.map((d) => (
                 <li key={d.name} className="grid grid-cols-[110px_1fr_44px_40px] items-center gap-2 py-1.5 text-[13px]">
@@ -114,9 +115,9 @@ export default function ForecastView() {
 
         <div className="mt-4 grid gap-px border border-line bg-line text-[13px] md:grid-cols-3">
           {[
-            ['Откуда экономия', `ИИ-линия закрывает справочные звонки (~${Math.round(f.assumptions.aiShare * 100)}% потока, по данным МВД это 701 тыс. из 3,8 млн за 9 месяцев), а автозаполнение карточки сокращает обработку вызова с ${f.assumptions.ahtNow} до ${f.assumptions.ahtAI} секунд.`],
-            ['Как считается', 'Число операторов на каждый час — по формуле Erlang C, стандартной для колл-центров и служб 112: сколько людей нужно, чтобы 90% звонков были приняты за 10 секунд.'],
-            ['В пилоте', 'Синтетическая история заменяется реальной из ситуационного центра; модель переобучается каждую ночь и учитывает праздники, погоду и массовые мероприятия.'],
+            [tr('Откуда экономия'), tr('ИИ-линия закрывает справочные звонки (~{p}% потока, по данным МВД это 701 тыс. из 3,8 млн за 9 месяцев), а автозаполнение карточки сокращает обработку вызова с {a} до {b} секунд.', { p: Math.round(f.assumptions.aiShare * 100), a: f.assumptions.ahtNow, b: f.assumptions.ahtAI })],
+            [tr('Как считается'), tr('Число операторов на каждый час — по формуле Erlang C, стандартной для колл-центров и служб 112: сколько людей нужно, чтобы 90% звонков были приняты за 10 секунд.')],
+            [tr('В пилоте'), tr('Синтетическая история заменяется реальной из ситуационного центра; модель переобучается каждую ночь и учитывает праздники, погоду и массовые мероприятия.')],
           ].map(([k, v]) => <div key={k} className="bg-panel px-5 py-4"><div className="label mb-1.5">{k}</div><p className="leading-relaxed text-fg-muted">{v}</p></div>)}
         </div>
       </div>

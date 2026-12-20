@@ -4,6 +4,7 @@ import type { Call } from '../lib/types'
 import { fmtDur, useNow } from '../lib/live'
 import { aiSteps } from '../lib/protocol'
 import { Button } from './ui/kit'
+import { pick, tr } from '../lib/i18n'
 
 const SOURCE: Record<string, string> = { demo: 'демо', 'web-phone': 'веб-телефон', sip: 'телефонная линия' }
 
@@ -53,16 +54,16 @@ export default function CallPanel({ call, send }: { call: Call; send: (m: Record
       <header className="flex shrink-0 items-start gap-4 px-6 pb-4 pt-5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2.5">
-            <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${st.cls}`}>{st.t}</span>
-            <span className="text-[13px] text-fg-faint">Вызов <span className="num">№{call.id}</span></span>
+            <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${st.cls}`}>{tr(st.t)}</span>
+            <span className="text-[13px] text-fg-faint">{tr('Вызов')} <span className="num">№{call.id}</span></span>
           </div>
-          <h1 className="mt-2 truncate text-[22px] font-semibold leading-tight tracking-tight">{call.card?.title || 'Идёт разговор…'}</h1>
-          <p className="mt-1 text-[13px] text-fg-faint"><span className="num">{call.phone}</span> · {call.lang === 'ru' ? 'русский' : 'oʻzbekcha'} · {SOURCE[call.source] ?? call.source}</p>
+          <h1 className="mt-2 truncate text-[22px] font-semibold leading-tight tracking-tight">{pick(call.card, 'title') || tr('Идёт разговор…')}</h1>
+          <p className="mt-1 text-[13px] text-fg-faint"><span className="num">{call.phone}</span> · {call.lang === 'ru' ? tr('русский') : 'oʻzbekcha'} · {tr(SOURCE[call.source] ?? call.source)}</p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
           <span className={`num text-[28px] font-semibold leading-none tracking-tight ${live ? 'text-fg' : 'text-fg-faint'}`}>{fmtDur((call.endedAt ?? now) - call.startedAt)}</span>
-          {(call.status === 'ringing' || call.status === 'ai') && <Button tone="primary" onClick={() => send({ type: 'call.answer', id: call.id })}><Headset size={15} />{call.status === 'ai' ? 'Перехватить у ИИ' : 'Принять'}</Button>}
-          {call.status === 'active' && <Button onClick={() => send({ type: 'call.end.operator', id: call.id })}><PhoneOff size={15} />Завершить</Button>}
+          {(call.status === 'ringing' || call.status === 'ai') && <Button tone="primary" onClick={() => send({ type: 'call.answer', id: call.id })}><Headset size={15} />{call.status === 'ai' ? tr('Перехватить у ИИ') : tr('Принять')}</Button>}
+          {call.status === 'active' && <Button onClick={() => send({ type: 'call.end.operator', id: call.id })}><PhoneOff size={15} />{tr('Завершить')}</Button>}
         </div>
       </header>
 
@@ -71,13 +72,13 @@ export default function CallPanel({ call, send }: { call: Call; send: (m: Record
         <div className="mx-6 flex flex-wrap items-center gap-1.5 border-y border-line py-2.5">
           <Sparkles size={14} className="mr-0.5 text-ai" />
           {steps.map((s, i) => (
-            <span key={i} className={`rounded-full px-2 py-0.5 text-xs ${s.warn ? 'bg-p2/12 text-p2' : 'bg-raised text-fg-muted'}`}>{s.t.replace(/: Claude, уверенность/, ', точность').replace('Передано службам: ', '→ ')}</span>
+            <span key={i} className={`rounded-full px-2 py-0.5 text-xs ${s.warn ? 'bg-p2/12 text-p2' : 'bg-raised text-fg-muted'}`}>{s.t}</span>
           ))}
         </div>
       )}
 
       <div ref={box} className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-        {lines.length === 0 && !call.partial && <p className="py-8 text-center text-sm text-fg-faint">Ждём первую фразу звонящего…</p>}
+        {lines.length === 0 && !call.partial && <p className="py-8 text-center text-sm text-fg-faint">{tr('Ждём первую фразу звонящего…')}</p>}
         <ol className="space-y-4">
           {lines.map((l, i) => {
             const caller = l.role === 'caller'
@@ -85,10 +86,10 @@ export default function CallPanel({ call, send }: { call: Call; send: (m: Record
             return (
               <li key={i} className={`rise flex gap-3 ${caller ? '' : 'flex-row-reverse'}`}>
                 <span className={`mt-5 grid size-8 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${caller ? 'bg-nav text-nav-fg' : l.role === 'ai' ? 'bg-ai/12 text-ai' : 'bg-info/10 text-info'}`}>
-                  {caller ? 'З' : l.role === 'ai' ? <Bot size={15} /> : <Headset size={15} />}
+                  {caller ? tr('З') : l.role === 'ai' ? <Bot size={15} /> : <Headset size={15} />}
                 </span>
                 <div className={`flex max-w-[80%] flex-col ${caller ? 'items-start' : 'items-end'}`}>
-                  <div className="mb-1 text-xs text-fg-faint">{caller ? 'Звонящий' : l.role === 'ai' ? 'ИИ-линия' : 'Оператор'} · <span className="num">{fmtDur(l.t - call.startedAt)}</span></div>
+                  <div className="mb-1 text-xs text-fg-faint">{caller ? tr('Звонящий') : l.role === 'ai' ? tr('ИИ-линия') : tr('Оператор')} · <span className="num">{fmtDur(l.t - call.startedAt)}</span></div>
                   <div className={`rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed ${sound ? 'bg-p2/10 italic text-p2' : caller ? 'rounded-tl-md bg-raised text-fg ring-1 ring-line' : 'rounded-tr-md bg-canvas text-fg-muted'}`}>
                     {caller ? highlight(l.text) : l.text}
                   </div>
@@ -98,7 +99,7 @@ export default function CallPanel({ call, send }: { call: Call; send: (m: Record
           })}
           {call.partial && live && (
             <li className="flex gap-3">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-nav text-[11px] font-semibold text-nav-fg">З</span>
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-nav text-[11px] font-semibold text-nav-fg">{tr('З')}</span>
               <div className="rounded-2xl rounded-tl-md border border-dashed border-line-strong px-4 py-2.5 text-[15px] text-fg-faint"><span className="eq mr-2 text-fg-faint"><span /><span /><span /></span>{call.partial}</div>
             </li>
           )}
@@ -110,13 +111,13 @@ export default function CallPanel({ call, send }: { call: Call; send: (m: Record
           {q && (
             <button onClick={() => say(q)} className="flex w-full items-center gap-3 rounded-xl bg-ai/8 px-4 py-2.5 text-left transition-colors hover:bg-ai/12">
               <Sparkles size={15} className="shrink-0 text-ai" />
-              <span className="min-w-0 flex-1 text-sm text-fg"><span className="font-medium text-ai">Спросить: </span>{q}</span>
+              <span className="min-w-0 flex-1 text-sm text-fg"><span className="font-medium text-ai">{tr('Спросить: ')}</span>{q}</span>
             </button>
           )}
           <form onSubmit={(e) => { e.preventDefault(); say(text) }} className="flex gap-2">
-            <input value={text} onChange={(e) => setText(e.target.value)} aria-label="Реплика оператора" placeholder="Ответ звонящему — будет озвучен"
+            <input value={text} onChange={(e) => setText(e.target.value)} aria-label={tr('Реплика оператора')} placeholder={tr('Ответ звонящему — будет озвучен')}
               className="h-10 flex-1 rounded-xl bg-raised px-4 text-sm outline-none ring-1 ring-line placeholder:text-fg-faint focus:ring-info/50" />
-            <Button tone="primary" className="!h-10 !w-10 !rounded-xl !px-0" aria-label="Отправить"><ArrowUp size={16} /></Button>
+            <Button tone="primary" className="!h-10 !w-10 !rounded-xl !px-0" aria-label={tr('Отправить')}><ArrowUp size={16} /></Button>
           </form>
         </footer>
       )}
