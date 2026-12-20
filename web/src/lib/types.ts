@@ -1,5 +1,5 @@
 export type Role = 'caller' | 'operator' | 'ai'
-export type Line = { role: Role; text: string; t: number }
+export type Line = { role: Role; text: string; t: number; filler?: boolean; hold?: boolean }
 export type Point = { lat: number; lng: number; accuracy?: number; name?: string; district?: string; source?: string }
 
 export type Card = {
@@ -43,6 +43,7 @@ export type Call = {
   zoneId?: string
   flags: string[]
   partial?: string
+  closedBy?: string
 }
 
 export type Incident = {
@@ -76,28 +77,29 @@ export type Snapshot = {
 }
 
 export const CATEGORY: Record<string, { ru: string; color: string }> = {
-  medical: { ru: 'Медпомощь', color: '#38bdf8' },
-  fire: { ru: 'Пожар', color: '#f97316' },
-  traffic: { ru: 'ДТП', color: '#eab308' },
-  violent: { ru: 'Насилие', color: '#f43f5e' },
-  property: { ru: 'Кража', color: '#a78bfa' },
-  domestic: { ru: 'Семейный конфликт', color: '#e879f9' },
-  cyber_fraud: { ru: 'Кибермошенничество', color: '#22d3ee' },
-  gas: { ru: 'Газ', color: '#facc15' },
-  info: { ru: 'Справка', color: '#94a3b8' },
-  silent: { ru: 'Молчащий звонок', color: '#fb7185' },
-  other: { ru: 'Другое', color: '#94a3b8' },
+  medical: { ru: 'Медпомощь', color: '#5fb3d9' },
+  fire: { ru: 'Пожар', color: '#e8743b' },
+  traffic: { ru: 'ДТП', color: '#d9b440' },
+  violent: { ru: 'Насилие', color: '#f0525a' },
+  property: { ru: 'Кража', color: '#9d8fd9' },
+  domestic: { ru: 'Семейный конфликт', color: '#d08ac0' },
+  cyber_fraud: { ru: 'Кибермошенничество', color: '#3fd0bd' },
+  gas: { ru: 'Утечка газа', color: '#c9c25a' },
+  info: { ru: 'Справка', color: '#8c95a1' },
+  silent: { ru: 'Молчащий звонок', color: '#c77d8a' },
+  other: { ru: 'Другое', color: '#8c95a1' },
 }
 
-export const SERVICE: Record<number, { ru: string; cls: string }> = {
-  101: { ru: '101 МЧС', cls: 'bg-orange-500/15 text-orange-300 ring-orange-400/30' },
-  102: { ru: '102 Полиция', cls: 'bg-blue-500/15 text-blue-300 ring-blue-400/30' },
-  103: { ru: '103 Скорая', cls: 'bg-emerald-500/15 text-emerald-300 ring-emerald-400/30' },
-  104: { ru: '104 Газ', cls: 'bg-yellow-500/15 text-yellow-300 ring-yellow-400/30' },
+// Службы: цвет только у номера, чтобы не было «радуги»
+export const SERVICE: Record<number, { ru: string; short: string }> = {
+  101: { ru: 'МЧС', short: '101' },
+  102: { ru: 'Полиция', short: '102' },
+  103: { ru: 'Скорая', short: '103' },
+  104: { ru: 'Газ', short: '104' },
 }
 
-export const PRIORITY: Record<number, { ru: string; cls: string }> = {
-  1: { ru: 'Угроза жизни', cls: 'bg-rose-500 text-white' },
-  2: { ru: 'Срочно', cls: 'bg-amber-400 text-amber-950' },
-  3: { ru: 'Не срочно', cls: 'bg-slate-500 text-white' },
+export const PRIORITY: Record<number, { ru: string; color: string; text: string }> = {
+  1: { ru: 'Угроза жизни', color: 'var(--color-p1)', text: 'text-p1' },
+  2: { ru: 'Срочно', color: 'var(--color-p2)', text: 'text-p2' },
+  3: { ru: 'Не срочно', color: 'var(--color-p3)', text: 'text-p3' },
 }

@@ -1,23 +1,66 @@
 @import 'tailwindcss';
 @import 'leaflet/dist/leaflet.css';
 
+/* Dispetcher AI — «спокойный центр управления».
+   Графит вместо синего неона; цвет только по смыслу:
+   p1 угроза жизни, p2 срочно, p3 не срочно, ai — работа ИИ, info — выбор и ссылки. */
 @theme {
   --font-sans: 'Golos Text Variable', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
-  --color-ink-950: #070b14;
-  --color-ink-900: #0b1220;
-  --color-ink-850: #0f1828;
-  --color-ink-800: #142033;
-  --color-ink-700: #1c2b43;
-  --color-ink-600: #29405f;
+
+  --color-canvas: #0b0c0e;
+  --color-panel: #121417;
+  --color-raised: #181b1f;
+  --color-hover: #1f2328;
+  --color-line: rgb(255 255 255 / 0.07);
+  --color-line-strong: rgb(255 255 255 / 0.13);
+
+  --color-fg: #e9ebee;
+  --color-fg-muted: #a1a7ae;
+  --color-fg-faint: #6c737b;
+
+  --color-p1: #f0525a;
+  --color-p2: #f2a93b;
+  --color-p3: #8c95a1;
+  --color-ai: #3fd0bd;
+  --color-ok: #4ad295;
+  --color-info: #6aa8ff;
 }
 
 html, body, #root { height: 100%; }
-body { @apply bg-ink-950 text-slate-100 font-sans antialiased; }
-.leaflet-container { background: #0b1220; font-family: inherit; }
-.dark-tiles { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.4); }
-.leaflet-control-attribution { font-size: 10px; background: rgba(11,18,32,.7) !important; color: #94a3b8 !important; }
-.leaflet-control-attribution a { color: #cbd5e1 !important; }
-@keyframes pulse-ring { 0% { transform: scale(.8); opacity: .9 } 100% { transform: scale(2.2); opacity: 0 } }
-.ring-pulse::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; border: 2px solid currentColor; animation: pulse-ring 1.4s ease-out infinite; }
-@media (prefers-reduced-motion: reduce) { .ring-pulse::after { animation: none } }
+body {
+  background: var(--color-canvas);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-feature-settings: 'tnum' 1;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: rgb(106 168 255 / 0.35); }
+
+/* Микро-подписи как на пультах: мелко, заглавными, с разрядкой */
+.label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-fg-faint); font-weight: 500; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* Тонкие полосы прокрутки */
+* { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.12) transparent; }
+
+/* Фокус с клавиатуры виден всегда */
+:focus-visible { outline: 2px solid var(--color-info); outline-offset: 2px; border-radius: 6px; }
+
+.leaflet-container { background: #111316; font-family: inherit; }
+.leaflet-control-attribution { font-size: 10px; background: rgb(11 12 14 / 0.75) !important; color: var(--color-fg-faint) !important; }
+.leaflet-control-attribution a { color: var(--color-fg-muted) !important; }
+.leaflet-tooltip { background: #181b1f; color: var(--color-fg); border: 1px solid rgb(255 255 255 / 0.13); border-radius: 6px; font-size: 12px; box-shadow: none; padding: 3px 7px; }
+.leaflet-tooltip-top:before, .leaflet-tooltip-bottom:before { display: none; }
+
+/* Пульсация входящего вызова */
+@keyframes ring { 0% { box-shadow: 0 0 0 0 rgb(240 82 90 / 0.5) } 100% { box-shadow: 0 0 0 10px rgb(240 82 90 / 0) } }
+.ringing { animation: ring 1.4s ease-out infinite; }
+/* Голос ИИ / звонящего: «эквалайзер» */
+@keyframes bar { 0%, 100% { transform: scaleY(.3) } 50% { transform: scaleY(1) } }
+.eq span { display: inline-block; width: 3px; height: 12px; margin: 0 1px; border-radius: 2px; background: currentColor; transform-origin: bottom; animation: bar .9s ease-in-out infinite; }
+.eq span:nth-child(2) { animation-delay: .15s } .eq span:nth-child(3) { animation-delay: .3s } .eq span:nth-child(4) { animation-delay: .45s }
+/* Появление новой реплики */
+@keyframes rise { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: none } }
+.rise { animation: rise .25s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .ringing, .eq span, .rise { animation: none } }

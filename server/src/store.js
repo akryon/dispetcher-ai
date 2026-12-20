@@ -46,6 +46,7 @@ export function verifyAudit() {
 function security(level, title, details = '') {
   state.security.push({ id: crypto.randomUUID(), t: Date.now(), level, title, details });
 }
+export function securityEvent(level, title, details) { security(level, title, details); emit(); }
 
 // ---------- Вызовы ----------
 export function createCall({ source = 'demo', phone, lang = 'uz', gps = null, label }) {
@@ -89,6 +90,7 @@ export const PHRASES = {
   what: { uz: 'Qisqacha ayting, nima bo‘ldi?', ru: 'Коротко, что случилось?' },
   connect: { uz: 'Xo‘p, kuting, hozir ulayman.', ru: 'Хорошо, не кладите трубку, соединяю.' },
   connectNow: { uz: 'Tushundim, go‘shakni qo‘ymang, hozir ulayman.', ru: 'Понял, не кладите трубку, соединяю.' },
+  hold: { uz: 'Operator ulanmoqda, go‘shakni qo‘ymang.', ru: 'Оператор подключается, не кладите трубку.' },
   robot: { uz: 'Men 112 ning avtomatik yordamchisiman. Hozir sizni operator bilan ulayman.', ru: 'Я автоматический помощник 112. Сейчас соединю вас с оператором.' },
   zoneMore: { uz: 'Xo‘p. Ichkarida odam qoldimi, jabrlanganlar bormi?', ru: 'Понял. Внутри остались люди, есть пострадавшие?' },
   zoneDone: { uz: 'Rahmat, ma’lumot yetkazildi, xizmatlar yo‘lda. Uzoqroq turing, mashinalarga yo‘l bering.', ru: 'Спасибо, информация передана, службы едут. Отойдите подальше и освободите дорогу машинам.' },
@@ -112,6 +114,8 @@ export function setSettings(patch, by = 'supervisor') {
 const aiVoiceListeners = new Set();
 const fillers = new Map();
 export function onAiSay(fn) { aiVoiceListeners.add(fn); return () => aiVoiceListeners.delete(fn); }
+// В демо оператор печатает реплику, а звонящий слышит её голосом (в реальной системе оператор говорит сам)
+export function speakTo(id, text) { for (const fn of aiVoiceListeners) fn(id, text); }
 function aiSay(c, text, opts = {}) {
   if (!opts.filler) clearTimeout(fillers.get(c.id));
   // Не повторяем ту же реплику, если она уже прозвучала только что
@@ -122,7 +126,7 @@ function aiSay(c, text, opts = {}) {
   emit();
 }
 
-const DANGER = /(pichoq|qurol|qon|nafas olmay|hushidan ket|ichkarida odam|odam qoldi|bola|нож|оружие|кровь|не дышит|без сознания|внутри человек|ребен|operator|оператор)/i;
+const DANGER = /(pichoq|qurol|\bqon\b|qon ket|qonayapti|nafas olmay|hushidan ket|ichkarida odam|odam qoldi|bola qoldi|yosh bola|нож|оружие|кровь|не дышит|без сознания|внутри человек|ребен|\boperator|\bоператор)/i;
 
 // Логика ИИ первой линии. ИИ не отправляет службы сам: он собирает данные и передаёт человеку.
 function aiFirstLineTurn(c) {
@@ -153,7 +157,7 @@ function aiFirstLineTurn(c) {
     if (inc && c.aiTurns > 1) inc.updates.push({ t: Date.now(), text: `Звонок №${c.id}: ${last}` });
     if (c.aiTurns >= 2) {
       aiSay(c, P('zoneDone'));
-      c.status = 'confirmed'; c.incidentId = zone.incidentId; c.endedAt = Date.now();
+      c.status = 'confirmed'; c.incidentId = zone.incidentId; c.endedAt = Date.now(); c.closedBy = 'ai';
       audit('ai-first-line', 'zone.call.handled', { id: c.id, incident: zone.incidentId });
       return emit();
     }
@@ -162,7 +166,7 @@ function aiFirstLineTurn(c) {
   const looksLikeQuestion = /(\?|qayerda|qachon|qanday|qancha|где|когда|как|сколько|куда)/i.test(last);
   if (c.card.category === 'info' && (c.card.confidence ?? 0) >= 0.75 && looksLikeQuestion) {
     aiSay(c, P('info'));
-    c.status = 'closed'; c.endedAt = Date.now();
+    c.status = 'closed'; c.endedAt = Date.now(); c.closedBy = 'ai';
     audit('ai-first-line', 'info.call.closed', { id: c.id });
     return emit();
   }
@@ -209,6 +213,15 @@ function handOff(c, reason) {
   c.flags.push(`Передан ИИ: ${reason}`);
   audit('ai-first-line', 'call.handoff', { id: c.id, reason });
   emit();
+  // Пока оператор не взял трубку, звонящий не должен слышать тишину
+  let n = 0;
+  const hold = setInterval(() => {
+    if (c.status !== 'ringing' || ++n > 4) return clearInterval(hold);
+    const ru = c.lang === 'ru';
+    c.transcript.push({ role: 'ai', text: ru ? 'Оператор подключается, не кладите трубку.' : 'Operator ulanmoqda, go‘shakni qo‘ymang.', t: Date.now(), hold: true });
+    for (const fn of aiVoiceListeners) fn(c.id, ru ? 'Оператор подключается, не кладите трубку.' : 'Operator ulanmoqda, go‘shakni qo‘ymang.');
+    emit();
+  }, 15000);
 }
 
 export function answerCall(id, by = 'operator') {
@@ -231,7 +244,7 @@ export function addLine(id, role, text) {
         aiSay(c, lines[(c.hellos - 1) % lines.length]);
         return;
       }
-      if (/(robotmisiz|robot misan|sun’iy intellekt|сун|ты робот|вы робот|это робот|бот\b|ии\?)/i.test(text)) {
+      if (/(robotmisiz|robot misan|robotmi|sun’iy intellektmi|ты робот|вы робот|это робот|\bбот\b|\bии\?)/i.test(text)) {
         aiSay(c, ru ? PHRASES.robot.ru : PHRASES.robot.uz);
         return handOff(c, 'Звонящий спросил, робот ли это');
       }

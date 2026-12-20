@@ -9,6 +9,8 @@ import { SCRIPTS, playScript, seedBackground } from './demo.js';
 import { aiEnabled } from './extract.js';
 import { createSttSession, sttEnabled, sttLog, transcribeAccurate } from './stt.js';
 import { synthesize, synthesizePcm, ttsEnabled } from './tts.js';
+import { login, validToken, requireOperator, admitCall, releaseCall } from './security.js';
+import { forecast } from './forecast.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -24,12 +26,19 @@ app.use((req, res, next) => {
   next();
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true, ai: aiEnabled(), stt: sttEnabled(), tts: ttsEnabled() }));
+// demoAccess: пока пароль не задан в настройках сервера, страница входа показывает демо-пароль для жюри
+app.get('/api/health', (req, res) => res.json({ ok: true, ai: aiEnabled(), stt: sttEnabled(), tts: ttsEnabled(), demoAccess: process.env.OPERATOR_PASSWORD ? null : 'dispetcher2026' }));
 app.get('/api/scripts', (req, res) => res.json(SCRIPTS.map(({ id, label, lang }) => ({ id, label, lang }))));
-app.get('/api/debug/stt', (req, res) => res.json(sttLog));
+app.post('/api/login', (req, res) => {
+  const r = login(req, req.body?.password);
+  res.status(r.ok ? 200 : 401).json(r);
+});
+app.get('/api/session', (req, res) => res.json({ ok: validToken(String(req.headers.authorization || '').replace(/^Bearer /, '')) }));
+app.get('/api/forecast', requireOperator, (req, res) => res.json(forecast()));
+app.get('/api/debug/stt', requireOperator, (req, res) => res.json(sttLog));
 // Самопроверка распознавания: голос ИИ произносит фиксированные фразы, сравниваем модели и коды языка
 const SELFTEST = ['Ko‘chada uy yonyapti', 'Yo‘lda avariya bo‘ldi, odam yaralandi', 'Farg‘ona viloyati, Quva tumani, Mustaqillik ko‘chasi'];
-app.get('/api/debug/stt-selftest', async (req, res) => {
+app.get('/api/debug/stt-selftest', requireOperator, async (req, res) => {
   const out = [];
   for (const phrase of SELFTEST) {
     const pcm = await synthesizePcm(phrase);
@@ -50,7 +59,7 @@ app.get('/api/debug/stt-selftest', async (req, res) => {
   }
   res.json(out);
 });
-app.get('/api/audit/verify', (req, res) => res.json(store.verifyAudit()));
+app.get('/api/audit/verify', requireOperator, (req, res) => res.json(store.verifyAudit()));
 
 const dist = path.resolve(__dirname, '../../web/dist');
 app.use(express.static(dist));
@@ -64,6 +73,9 @@ const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 512 * 1024 })
 wss.on('connection', (ws, req) => {
   const url = new URL(req.url, 'http://x');
   const role = ['operator', 'supervisor', 'phone'].includes(url.searchParams.get('role')) ? url.searchParams.get('role') : 'phone';
+  // Пульт оператора только после входа; звонить (role=phone) может любой
+  if (role !== 'phone' && !validToken(url.searchParams.get('token'))) { ws.close(4401, 'auth'); return; }
+  let admitted = false;
   let myCallId = null;
   let stt = null;
   const send = (msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
@@ -75,7 +87,7 @@ wss.on('connection', (ws, req) => {
   } else {
     const u1 = store.subscribe(() => {
       const c = myCallId && store.byId(myCallId);
-      if (c) send({ type: 'call', data: { id: c.id, status: c.status, transcript: c.transcript } });
+      if (c) send({ type: 'call', data: { id: c.id, status: c.status, closedBy: c.closedBy, transcript: c.transcript.filter((l) => !l.filler && !l.hold) } });
     });
     // Голос ИИ-помощника: синтезируем и отправляем на телефон звонящего
     const u2 = store.onAiSay(async (callId, text) => {
@@ -94,6 +106,8 @@ wss.on('connection', (ws, req) => {
       // ---- телефон ----
       case 'call.start': {
         if (role !== 'phone' || myCallId) return;
+        if (!admitCall(req)) { send({ type: 'rejected', reason: 'busy' }); ws.close(4429, 'rate'); return; }
+        admitted = true;
         const gps = valid(m.gps) ? { lat: +m.gps.lat, lng: +m.gps.lng, accuracy: m.gps.accuracy } : null;
         const call = store.createCall({ source: 'web-phone', lang: m.lang === 'ru' ? 'ru' : 'uz', gps, label: 'Звонок с телефона' });
         myCallId = call.id;
@@ -114,9 +128,10 @@ wss.on('connection', (ws, req) => {
       case 'call.gps': if (myCallId && valid(m.gps)) store.setGps(myCallId, { lat: +m.gps.lat, lng: +m.gps.lng, accuracy: m.gps.accuracy }); return;
       case 'call.text': if (myCallId) store.addLine(myCallId, 'caller', String(m.text).slice(0, 1000)); return;
       case 'call.end': if (myCallId) { stt?.close(); store.endCall(myCallId, 'caller'); myCallId = null; } return;
+      case 'ping': return; // сигнал «пульт открыт»: не даёт бесплатному серверу уснуть во время демо
       // ---- оператор / начальник смены ----
       case 'call.answer': if (operatorOnly) store.answerCall(m.id); return;
-      case 'operator.say': if (operatorOnly) store.addLine(m.id, 'operator', String(m.text).slice(0, 500)); return;
+      case 'operator.say': if (operatorOnly) { const t = String(m.text).slice(0, 500); store.addLine(m.id, 'operator', t); if (store.byId(m.id)?.source === 'web-phone') store.speakTo(m.id, t); } return;
       case 'card.edit': if (operatorOnly) store.editCard(m.id, sanitizePatch(m.patch)); return;
       case 'call.confirm': if (operatorOnly) store.confirmCall(m.id); return;
       case 'call.merge': if (operatorOnly) store.mergeCall(m.id, m.incidentId); return;
@@ -128,7 +143,7 @@ wss.on('connection', (ws, req) => {
       case 'tdos.simulate': if (operatorOnly) store.simulateTdos(); return;
     }
   });
-  ws.on('close', () => { unsub(); stt?.close(); if (myCallId) store.endCall(myCallId, 'caller'); });
+  ws.on('close', () => { unsub(); stt?.close(); if (admitted) releaseCall(); if (myCallId) store.endCall(myCallId, 'caller'); });
 });
 
 // Как произносить номер «112»: на экране цифры, голосом словами (вариант выбирается на /api/tts-preview)
@@ -156,7 +171,7 @@ app.get('/api/tts-preview', async (req, res) => {
 });
 
 function valid(g) { return g && Number.isFinite(+g.lat) && Number.isFinite(+g.lng) && Math.abs(+g.lat) <= 90 && Math.abs(+g.lng) <= 180; }
-const EDITABLE = ['title', 'category', 'priority', 'services', 'summary', 'address_text'];
+const EDITABLE = ['title', 'category', 'priority', 'services', 'summary', 'address_text', 'operator_note'];
 function sanitizePatch(p = {}) {
   const out = {};
   for (const k of EDITABLE) if (k in p) out[k] = typeof p[k] === 'string' ? p[k].slice(0, 300) : p[k];

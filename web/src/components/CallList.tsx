@@ -1,53 +1,61 @@
-import { Bot, PhoneIncoming, PhoneCall, CheckCircle2, MapPin } from 'lucide-react'
+import { Bot, Headset, PhoneIncoming, Check } from 'lucide-react'
 import type { Call } from '../lib/types'
-import { CATEGORY, PRIORITY } from '../lib/types'
-import { fmtDur, useNow } from '../lib/live'
+import { CATEGORY } from '../lib/types'
+import { fmtDur, fmtTime, useNow } from '../lib/live'
 
 const GROUPS: { key: string; title: string; match: (c: Call) => boolean }[] = [
-  { key: 'in', title: 'Входящие', match: (c) => c.status === 'ringing' },
-  { key: 'ai', title: 'Принимает ИИ', match: (c) => c.status === 'ai' },
+  { key: 'in', title: 'Ждут оператора', match: (c) => c.status === 'ringing' },
+  { key: 'ai', title: 'Говорит ИИ-линия', match: (c) => c.status === 'ai' },
   { key: 'act', title: 'На линии', match: (c) => c.status === 'active' },
-  { key: 'done', title: 'Завершённые', match: (c) => c.status === 'confirmed' || c.status === 'closed' },
+  { key: 'done', title: 'Завершены', match: (c) => c.status === 'confirmed' || c.status === 'closed' },
 ]
+const pColor = (p?: number) => (p === 1 ? 'var(--color-p1)' : p === 2 ? 'var(--color-p2)' : p === 3 ? 'var(--color-p3)' : 'transparent')
 
 export default function CallList({ calls, selected, onSelect }: { calls: Call[]; selected: string | null; onSelect: (id: string) => void }) {
   const now = useNow()
   const sorted = [...calls].reverse()
   return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto p-3">
+    <div className="h-full overflow-y-auto pb-4">
       {GROUPS.map((g) => {
-        const items = sorted.filter(g.match).slice(0, g.key === 'done' ? 12 : 30)
+        const items = sorted.filter(g.match).slice(0, g.key === 'done' ? 15 : 40)
+        if (g.key !== 'in' && items.length === 0) return null
         return (
           <section key={g.key}>
-            <h3 className="mb-2 flex items-center justify-between px-1 text-xs font-medium uppercase tracking-wider text-slate-400">
-              {g.title}<span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-slate-300">{items.length}</span>
+            <h3 className="sticky top-0 z-10 flex h-8 items-center justify-between bg-panel/95 px-4 backdrop-blur">
+              <span className="label">{g.title}</span>
+              <span className="num text-[11px] text-fg-faint">{items.length}</span>
             </h3>
-            <div className="flex flex-col gap-1.5">
-              {items.length === 0 && <p className="px-1 text-xs text-slate-500">Пусто</p>}
+            {items.length === 0 && <p className="px-4 pb-3 text-[13px] text-fg-faint">Очередь пуста</p>}
+            <ul>
               {items.map((c) => {
                 const cat = c.card ? CATEGORY[c.card.category] : null
-                const Icon = c.status === 'ringing' ? PhoneIncoming : c.status === 'ai' ? Bot : c.status === 'active' ? PhoneCall : CheckCircle2
+                const live = c.status !== 'confirmed' && c.status !== 'closed'
+                const sel = selected === c.id
                 return (
-                  <button key={c.id} onClick={() => onSelect(c.id)}
-                    className={`group flex w-full items-start gap-2.5 rounded-lg p-2.5 text-left ring-1 transition ${selected === c.id ? 'bg-ink-700 ring-cyan-400/50' : 'bg-ink-850 ring-white/5 hover:bg-ink-800'}`}>
-                    <span className={`relative mt-0.5 grid size-7 shrink-0 place-items-center rounded-full ${c.status === 'ringing' ? 'ring-pulse bg-rose-500/20 text-rose-300' : c.status === 'ai' ? 'bg-violet-500/20 text-violet-300' : c.status === 'active' ? 'bg-cyan-500/20 text-cyan-300' : 'bg-white/5 text-slate-400'}`}>
-                      <Icon size={15} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="truncate text-sm font-medium">№{c.id} · {cat ? cat.ru : 'Анализ…'}</span>
-                        <span className="font-mono text-[11px] text-slate-400">{fmtDur((c.endedAt ?? now) - c.startedAt)}</span>
+                  <li key={c.id}>
+                    <button onClick={() => onSelect(c.id)} aria-current={sel}
+                      className={`relative flex w-full items-start gap-3 px-4 py-2.5 text-left transition-colors ${sel ? 'bg-hover' : 'hover:bg-raised'}`}>
+                      {/* полоса приоритета слева: видно издалека */}
+                      <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-r" style={{ background: pColor(c.card?.priority) }} />
+                      <span className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full ${c.status === 'ringing' ? 'ringing bg-p1/15 text-p1' : c.status === 'ai' ? 'bg-ai/12 text-ai' : c.status === 'active' ? 'bg-info/12 text-info' : 'text-fg-faint'}`}>
+                        {c.status === 'ringing' ? <PhoneIncoming size={13} /> : c.status === 'ai' ? <Bot size={13} /> : c.status === 'active' ? <Headset size={13} /> : <Check size={13} />}
                       </span>
-                      <span className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-400">
-                        {c.card && <span className={`rounded px-1.5 py-px text-[10px] font-medium ${PRIORITY[c.card.priority].cls}`}>P{c.card.priority}</span>}
-                        {c.speechLoc && <><MapPin size={11} /><span className="truncate">{c.speechLoc.name}</span></>}
-                        {!c.speechLoc && <span className="truncate">{c.phone}</span>}
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-baseline justify-between gap-2">
+                          <span className={`truncate text-[13px] font-medium ${live ? 'text-fg' : 'text-fg-muted'}`}>{c.card?.title || (cat ? cat.ru : 'Идёт анализ…')}</span>
+                          <span className={`num shrink-0 text-[11px] ${live ? 'text-fg-muted' : 'text-fg-faint'}`}>{live ? fmtDur(now - c.startedAt) : fmtTime(c.startedAt)}</span>
+                        </span>
+                        <span className="mt-0.5 flex items-center gap-1.5 text-xs text-fg-faint">
+                          <span className="num">№{c.id}</span>
+                          <span>·</span>
+                          <span className="truncate">{c.speechLoc?.name || c.card?.address_text || (c.lang === 'ru' ? 'рус' : 'oʻzb')}</span>
+                        </span>
                       </span>
-                    </span>
-                  </button>
+                    </button>
+                  </li>
                 )
               })}
-            </div>
+            </ul>
           </section>
         )
       })}

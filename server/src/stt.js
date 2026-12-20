@@ -53,41 +53,50 @@ export function createSttSession({ lang = 'uz', onFinal, onPartial, onError, acc
     } catch (e) { log('send_failed', { error: e.message }); }
   }, 150);
 
-  try {
-    ws = new WebSocket(`wss://api.elevenlabs.io/v1/speech-to-text/realtime?${params}`, { headers: { 'xi-api-key': KEY } });
-  } catch (e) { log('create_failed', { error: e.message }); onError?.(e.message); return { sendAudio() {}, close() {} }; }
-
-  ws.on('open', () => { log('open', { lang: params.get('language_code'), model: MODEL }); while (queue.length && ws.readyState === 1) ws.send(queue.shift()); });
-  ws.on('unexpected-response', (req, res) => {
-    let body = '';
-    res.on('data', (d) => { body += d; });
-    res.on('end', () => { log('rejected', { status: res.statusCode, body: body.slice(0, 300) }); onError?.(`STT rejected ${res.statusCode}`); });
-  });
-  ws.on('message', (raw) => {
-    let m; try { m = JSON.parse(raw.toString()); } catch { return; }
-    if (m.message_type === 'partial_transcript') {
-      if (m.text && m.text !== partial) { partial = m.text; partialAt = Date.now(); forced = false; onPartial?.(m.text); }
-      if (!m.text) partial = '';
-    }
-    else if (m.message_type === 'committed_transcript') {
-      partial = ''; forced = false;
-      const pcm = Buffer.concat(utter); utter = []; utterBytes = 0;
-      if (!m.text?.trim()) return;
-      log('committed', { chars: m.text.length, ...levels(pcm) });
-      if (!accurate || pcm.length < 3200) return onFinal?.(m.text.trim());
-      const t0 = Date.now();
-      transcribeAccurate(pcm, lang).then((text) => {
-        log('accurate', { ms: Date.now() - t0, ok: Boolean(text) });
-        onFinal?.((text || m.text).trim());
-      });
-    }
-    else if (m.message_type && m.message_type !== 'partial_transcript' && m.message_type !== 'committed_transcript') {
-      log('message', { type: m.message_type, detail: JSON.stringify(m).slice(0, 300) });
-      if (/error|invalid/i.test(m.message_type)) onError?.(m.message_type);
-    }
-  });
-  ws.on('error', (e) => { log('error', { error: e.message }); onError?.(e.message); });
-  ws.on('close', (code, reason) => { clearInterval(timer); log('close', { code, reason: reason?.toString().slice(0, 200), chunks }); });
+  // Подключение с автоматическим восстановлением: если ElevenLabs оборвал связь посреди звонка,
+  // переподключаемся (до 3 раз), иначе распознавание молча остановится
+  let reconnects = 0;
+  const url = `wss://api.elevenlabs.io/v1/speech-to-text/realtime?${params}`;
+  function connect() {
+    try {
+      ws = new WebSocket(url, { headers: { 'xi-api-key': KEY } });
+    } catch (e) { log('create_failed', { error: e.message }); onError?.(e.message); return; }
+    ws.on('open', () => { log(reconnects ? 'reconnected' : 'open', { lang: params.get('language_code'), model: MODEL }); while (queue.length && ws.readyState === 1) ws.send(queue.shift()); });
+    ws.on('unexpected-response', (req, res) => {
+      let body = '';
+      res.on('data', (d) => { body += d; });
+      res.on('end', () => { log('rejected', { status: res.statusCode, body: body.slice(0, 300) }); if (res.statusCode < 500) onError?.(`STT rejected ${res.statusCode}`); });
+    });
+    ws.on('message', (raw) => {
+      let m; try { m = JSON.parse(raw.toString()); } catch { return; }
+      if (m.message_type === 'partial_transcript') {
+        if (m.text && m.text !== partial) { partial = m.text; partialAt = Date.now(); forced = false; onPartial?.(m.text); }
+        if (!m.text) partial = '';
+      }
+      else if (m.message_type === 'committed_transcript') {
+        partial = ''; forced = false;
+        const pcm = Buffer.concat(utter); utter = []; utterBytes = 0;
+        if (!m.text?.trim()) return;
+        log('committed', { chars: m.text.length, ...levels(pcm) });
+        if (!accurate || pcm.length < 3200) return onFinal?.(m.text.trim());
+        const t0 = Date.now();
+        transcribeAccurate(pcm, lang).then((text) => {
+          log('accurate', { ms: Date.now() - t0, ok: Boolean(text) });
+          onFinal?.((text || m.text).trim());
+        });
+      }
+      else if (m.message_type) {
+        log('message', { type: m.message_type, detail: JSON.stringify(m).slice(0, 300) });
+      }
+    });
+    ws.on('error', (e) => { log('error', { error: e.message }); });
+    ws.on('close', (code, reason) => {
+      log('close', { code, reason: reason?.toString().slice(0, 200), chunks });
+      if (!closed && reconnects < 3) { reconnects++; setTimeout(() => !closed && connect(), 300); }
+      else if (!closed) { clearInterval(timer); onError?.('STT connection lost'); }
+    });
+  }
+  connect();
 
   return {
     sendAudio(buf) {
@@ -96,11 +105,11 @@ export function createSttSession({ lang = 'uz', onFinal, onPartial, onError, acc
       if (utterBytes < 16000 * 2 * 30) { utter.push(Buffer.from(buf)); utterBytes += buf.byteLength; }
       const msg = JSON.stringify({ message_type: 'input_audio_chunk', audio_base_64: Buffer.from(buf).toString('base64'), commit: false, sample_rate: 16000 });
       try {
-        if (ws.readyState === 1) ws.send(msg);
-        else if (ws.readyState === 0 && queue.length < 50) queue.push(msg);
+        if (ws?.readyState === 1) ws.send(msg);
+        else if (queue.length < 50) queue.push(msg);
       } catch (e) { log('send_failed', { error: e.message }); }
     },
-    close() { closed = true; clearInterval(timer); try { ws.close(); } catch {} },
+    close() { closed = true; clearInterval(timer); try { ws?.close(); } catch {} },
   };
 }
 

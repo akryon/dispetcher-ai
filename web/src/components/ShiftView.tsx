@@ -1,59 +1,80 @@
 import { useState } from 'react'
-import { Radar, XCircle } from 'lucide-react'
+import { Radar, X } from 'lucide-react'
 import MapView from './MapView'
 import type { Snapshot, Point } from '../lib/types'
-import { CATEGORY, PRIORITY, SERVICE } from '../lib/types'
+import { CATEGORY, SERVICE } from '../lib/types'
 import { fmtTime } from '../lib/live'
+import { Button, Dot, Empty, Panel, PriorityTag } from './ui/kit'
 
 export default function ShiftView({ snap, send }: { snap: Snapshot; send: (m: Record<string, unknown>) => void }) {
   const [focus, setFocus] = useState<Point | null>(null)
   const open = [...snap.incidents].reverse().filter((i) => i.status !== 'closed')
+  const zones = snap.zones.filter((z) => z.active)
+  const byCat = Object.entries(open.reduce<Record<string, number>>((a, i) => ({ ...a, [i.category]: (a[i.category] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1])
+
   return (
-    <div className="grid h-full grid-cols-[minmax(0,1fr)_420px] gap-3 p-3">
-      <MapView incidents={snap.incidents} zones={snap.zones} focus={focus} zoom={12} />
-      <div className="flex min-h-0 flex-col gap-3">
-        {snap.zones.some((z) => z.active) && (
-          <div className="rounded-xl bg-rose-500/10 p-3 ring-1 ring-rose-400/40">
-            <h3 className="mb-2 flex items-center gap-2 text-sm font-medium text-rose-200"><Radar size={16} />Активные зоны происшествий</h3>
-            {snap.zones.filter((z) => z.active).map((z) => (
-              <div key={z.id} className="flex items-center justify-between gap-2 text-sm">
-                <span>{z.title} · {z.radius} м</span>
-                <button onClick={() => send({ type: 'zone.close', id: z.id })} className="flex items-center gap-1 text-xs text-rose-200 hover:text-white"><XCircle size={14} />Снять</button>
-              </div>
-            ))}
-            <p className="mt-2 text-xs text-rose-100/70">Звонки из зоны сначала принимает ИИ: сообщает, что службы едут, и собирает новые данные</p>
-          </div>
-        )}
-        <div className="min-h-0 flex-1 overflow-y-auto rounded-xl bg-ink-850 p-3 ring-1 ring-white/5">
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-slate-400">Происшествия смены · {open.length}</h3>
-          <div className="space-y-2">
-            {open.map((i) => (
-              <div key={i.id} className="rounded-lg bg-ink-800 p-3 ring-1 ring-white/5">
-                <button onClick={() => i.location && setFocus(i.location)} className="w-full text-left">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2 font-medium"><span className="size-2.5 rounded-full" style={{ background: CATEGORY[i.category]?.color }} />{i.title}</span>
-                    <span className={`rounded px-1.5 py-px text-[10px] font-medium ${PRIORITY[i.priority]?.cls}`}>P{i.priority}</span>
-                  </div>
-                  <div className="mt-1 text-xs text-slate-400">{i.id} · {i.address} · {fmtTime(i.createdAt)} · звонков: {Math.max(1, i.callIds.length)}</div>
-                </button>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  {i.services.map((s) => <span key={s} className={`rounded px-1.5 py-px text-[11px] ring-1 ${SERVICE[s]?.cls}`}>{SERVICE[s]?.ru}</span>)}
-                  {!snap.zones.some((z) => z.incidentId === i.id && z.active) && i.location && (
-                    <button onClick={() => send({ type: 'zone.create', incidentId: i.id, radius: 1000 })}
-                      className="ml-auto flex items-center gap-1 rounded-md bg-rose-500/15 px-2 py-0.5 text-[11px] text-rose-200 ring-1 ring-rose-400/30 hover:bg-rose-500/25">
-                      <Radar size={12} />Создать зону 1 км
-                    </button>
-                  )}
-                </div>
-                {i.updates.length > 0 && (
-                  <ul className="mt-2 space-y-1 border-t border-white/5 pt-2 text-xs text-slate-300">
-                    {i.updates.slice(-4).map((u, k) => <li key={k}>· {fmtTime(u.t)} {u.text}</li>)}
-                  </ul>
-                )}
-              </div>
-            ))}
-          </div>
+    <div className="grid h-full grid-cols-[minmax(0,1fr)_400px]">
+      <div className="relative min-h-0">
+        <MapView incidents={snap.incidents} zones={snap.zones} focus={focus} zoom={12} />
+        {/* Легенда поверх карты */}
+        <div className="pointer-events-none absolute bottom-6 left-4 z-[500] rounded-md border border-line bg-canvas/85 px-3 py-2.5 backdrop-blur">
+          <div className="label mb-1.5">На карте</div>
+          <ul className="space-y-1 text-xs text-fg-muted">
+            {byCat.length === 0 && <li>Нет открытых происшествий</li>}
+            {byCat.map(([k, n]) => <li key={k} className="flex items-center gap-2"><Dot color={CATEGORY[k]?.color ?? '#8c95a1'} />{CATEGORY[k]?.ru ?? k}<span className="num ml-auto pl-4 text-fg-faint">{n}</span></li>)}
+            {zones.length > 0 && <li className="flex items-center gap-2"><span className="size-2 rounded-full border border-dashed border-p1" />Зона ИИ-линии<span className="num ml-auto pl-4 text-fg-faint">{zones.length}</span></li>}
+          </ul>
         </div>
+      </div>
+
+      <div className="flex min-h-0 flex-col border-l border-line bg-panel">
+        {zones.length > 0 && (
+          <Panel title="Зоны ИИ-линии" className="shrink-0 border-b">
+            <ul className="px-4 py-2">
+              {zones.map((z) => (
+                <li key={z.id} className="flex items-center gap-2 py-1.5 text-[13px]">
+                  <Radar size={14} className="text-p1" />
+                  <span className="min-w-0 flex-1 truncate">{z.title}</span>
+                  <span className="num text-xs text-fg-faint">{z.radius} м</span>
+                  <Button size="sm" tone="ghost" onClick={() => send({ type: 'zone.close', id: z.id })} aria-label={`Снять зону ${z.title}`}><X size={13} />Снять</Button>
+                </li>
+              ))}
+            </ul>
+            <p className="px-4 pb-3 text-xs leading-relaxed text-fg-faint">Новые звонки из зоны сначала принимает ИИ: говорит, что службы уже едут, и записывает новые подробности.</p>
+          </Panel>
+        )}
+        <Panel title={<>Происшествия смены <span className="num ml-1 text-fg-muted">{open.length}</span></>} bodyClass="overflow-y-auto">
+          {open.length === 0 && <Empty title="Открытых происшествий нет" hint="Они появятся здесь, когда оператор передаст карточку службам." />}
+          <ul>
+            {open.map((i) => {
+              const hasZone = snap.zones.some((z) => z.incidentId === i.id && z.active)
+              return (
+                <li key={i.id} className="border-b border-line">
+                  <button onClick={() => i.location && setFocus(i.location)} className="w-full px-4 pt-3 text-left hover:bg-raised/50">
+                    <div className="flex items-center gap-2">
+                      <Dot color={CATEGORY[i.category]?.color ?? '#8c95a1'} />
+                      <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{i.title}</span>
+                      <PriorityTag p={i.priority} compact />
+                    </div>
+                    <div className="mt-1 truncate pl-4 text-xs text-fg-faint"><span className="num">{i.id}</span> · {i.address} · <span className="num">{fmtTime(i.createdAt)}</span></div>
+                  </button>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-3 pl-8 pt-2 text-xs text-fg-muted">
+                    {i.services.map((s) => <span key={s}><span className="num font-medium text-fg">{SERVICE[s]?.short}</span> {SERVICE[s]?.ru}</span>)}
+                    <span className="text-fg-faint">звонков: <span className="num">{Math.max(1, i.callIds.length)}</span></span>
+                    {!hasZone && i.location && i.priority <= 2 && (
+                      <Button size="sm" tone="ghost" className="ml-auto" onClick={() => send({ type: 'zone.create', incidentId: i.id, radius: 1000 })}><Radar size={13} />Зона 1 км</Button>
+                    )}
+                  </div>
+                  {i.updates.length > 0 && (
+                    <ul className="mx-4 mb-3 ml-8 space-y-1 border-l border-line pl-3 text-xs text-fg-muted">
+                      {i.updates.slice(-3).map((u, k) => <li key={k}><span className="num text-fg-faint">{fmtTime(u.t)}</span> {u.text}</li>)}
+                    </ul>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </Panel>
       </div>
     </div>
   )

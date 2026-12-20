@@ -1,65 +1,85 @@
 import { useState } from 'react'
-import { ShieldAlert, ShieldCheck, Link as LinkIcon, Zap } from 'lucide-react'
+import { ShieldCheck, ShieldAlert, Zap, Check, X } from 'lucide-react'
 import type { Snapshot } from '../lib/types'
-import { fmtTime } from '../lib/live'
+import { api, fmtClock } from '../lib/live'
+import { Button, Empty, Panel } from './ui/kit'
 
-const LEVEL: Record<string, string> = {
-  critical: 'bg-rose-500/15 ring-rose-400/40 text-rose-100',
-  high: 'bg-orange-500/10 ring-orange-400/40 text-orange-100',
-  medium: 'bg-cyan-500/10 ring-cyan-400/30 text-cyan-100',
+const LEVEL: Record<string, { label: string; cls: string }> = {
+  critical: { label: 'критично', cls: 'text-p1' },
+  high: { label: 'высокий', cls: 'text-p2' },
+  medium: { label: 'средний', cls: 'text-info' },
 }
+
+const CONTROLS = [
+  ['TDoS-фильтр', 'не больше 10 звонков в минуту с одного адреса, 25 одновременно'],
+  ['Защита ИИ от команд', 'речь звонящего — только данные, не инструкции'],
+  ['Вход оператора', 'пароль, токен сессии на 12 часов, блокировка подбора'],
+  ['Журнал действий', 'цепочка SHA-256: подделку любой записи видно сразу'],
+  ['Персональные данные', 'номера телефонов маскируются в журнале, ключи только на сервере'],
+]
 
 export default function SecurityView({ snap, send }: { snap: Snapshot; send: (m: Record<string, unknown>) => void }) {
   const [verify, setVerify] = useState<{ ok: boolean; length?: number; brokenAt?: number } | null>(null)
-  const check = async () => setVerify(await fetch('/api/audit/verify').then((r) => r.json()))
+  const check = async () => setVerify(await api<{ ok: boolean; length?: number; brokenAt?: number }>('/api/audit/verify').catch(() => ({ ok: false })))
+  const crit = snap.security.filter((s) => s.level === 'critical').length
 
   return (
-    <div className="grid h-full grid-cols-2 gap-3 p-3">
-      <div className="flex min-h-0 flex-col rounded-xl bg-ink-850 p-4 ring-1 ring-white/5">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="flex items-center gap-2 font-medium"><ShieldAlert size={18} className="text-rose-300" />События кибербезопасности</h3>
-          <button onClick={() => send({ type: 'tdos.simulate' })} className="flex items-center gap-1.5 rounded-lg bg-rose-500/15 px-3 py-1.5 text-xs text-rose-200 ring-1 ring-rose-400/30 hover:bg-rose-500/25">
-            <Zap size={14} />Симулировать TDoS-атаку
-          </button>
-        </div>
-        <div className="mb-3 grid grid-cols-3 gap-2 text-center text-xs">
-          {[['TDoS-фильтр', 'активен'], ['Защита ИИ', 'активна'], ['Шифрование', 'AES-256 / TLS']].map(([a, b]) => (
-            <div key={a} className="rounded-lg bg-emerald-500/10 p-2 text-emerald-200 ring-1 ring-emerald-400/20"><div className="text-slate-300">{a}</div><div className="font-medium">{b}</div></div>
-          ))}
-        </div>
-        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
-          {snap.security.length === 0 && <p className="text-sm text-slate-500">Угроз не обнаружено</p>}
-          {[...snap.security].reverse().map((s) => (
-            <div key={s.id} className={`rounded-lg p-3 text-sm ring-1 ${LEVEL[s.level]}`}>
-              <div className="flex items-center justify-between font-medium"><span>{s.title}</span><span className="font-mono text-xs opacity-70">{fmtTime(s.t)}</span></div>
-              <p className="mt-1 text-xs opacity-90">{s.details}</p>
-            </div>
-          ))}
-        </div>
+    <div className="grid h-full grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="flex min-h-0 flex-col border-r border-line">
+        <Panel title="Защита линии" className="shrink-0 border-b">
+          <ul className="divide-y divide-line">
+            {CONTROLS.map(([k, v]) => (
+              <li key={k} className="flex items-start gap-3 px-4 py-2.5">
+                <Check size={14} className="mt-0.5 shrink-0 text-ok" />
+                <div><div className="text-[13px] font-medium">{k}</div><div className="text-xs text-fg-faint">{v}</div></div>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+        <Panel title={<>События безопасности <span className="num ml-1 text-fg-muted">{snap.security.length}</span>{crit > 0 && <span className="num ml-2 text-p1">{crit} крит.</span>}</>}
+          right={<Button size="sm" onClick={() => send({ type: 'tdos.simulate' })}><Zap size={13} />Симулировать TDoS</Button>} bodyClass="overflow-y-auto">
+          {snap.security.length === 0 && <Empty icon={<ShieldCheck size={18} />} title="Угроз не обнаружено" hint="Нажмите «Симулировать TDoS», чтобы показать, как фильтр отсекает автодозвон." />}
+          <ul>
+            {[...snap.security].reverse().map((s) => (
+              <li key={s.id} className="border-b border-line px-4 py-3">
+                <div className="flex items-baseline gap-2">
+                  <span className={`text-[11px] font-medium uppercase tracking-wider ${LEVEL[s.level]?.cls}`}>{LEVEL[s.level]?.label}</span>
+                  <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{s.title}</span>
+                  <span className="num text-[11px] text-fg-faint">{fmtClock(s.t)}</span>
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-fg-muted">{s.details}</p>
+              </li>
+            ))}
+          </ul>
+        </Panel>
       </div>
 
-      <div className="flex min-h-0 flex-col rounded-xl bg-ink-850 p-4 ring-1 ring-white/5">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="flex items-center gap-2 font-medium"><LinkIcon size={18} className="text-cyan-300" />Журнал действий (хеш-цепочка)</h3>
-          <button onClick={check} className="flex items-center gap-1.5 rounded-lg bg-cyan-500/15 px-3 py-1.5 text-xs text-cyan-200 ring-1 ring-cyan-400/30 hover:bg-cyan-500/25">
-            <ShieldCheck size={14} />Проверить целостность
-          </button>
-        </div>
+      <Panel title={<>Журнал действий <span className="num ml-1 text-fg-muted">{snap.audit.length}</span></>}
+        right={<Button size="sm" onClick={check}><ShieldCheck size={13} />Проверить целостность</Button>} bodyClass="flex flex-col">
         {verify && (
-          <div className={`mb-3 rounded-lg p-2.5 text-sm ring-1 ${verify.ok ? 'bg-emerald-500/10 text-emerald-200 ring-emerald-400/30' : 'bg-rose-500/10 text-rose-200 ring-rose-400/30'}`}>
-            {verify.ok ? `Журнал не изменён: ${verify.length} записей, цепочка хешей сходится` : `Нарушение целостности на записи #${verify.brokenAt}`}
+          <div className={`flex items-center gap-2 border-b border-line px-4 py-2.5 text-[13px] ${verify.ok ? 'text-ok' : 'text-p1'}`}>
+            {verify.ok ? <Check size={14} /> : <X size={14} />}
+            {verify.ok ? <>Журнал не изменён: <span className="num">{verify.length}</span> записей, хеши сходятся</> : verify.brokenAt ? <>Цепочка нарушена на записи <span className="num">#{verify.brokenAt}</span></> : 'Проверка не удалась'}
           </div>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto font-mono text-xs">
-          {[...snap.audit].reverse().map((a) => (
-            <div key={a.i} className="grid grid-cols-[48px_70px_1fr] gap-2 border-b border-white/5 py-1.5">
-              <span className="text-slate-500">#{a.i}</span>
-              <span className="text-slate-400">{fmtTime(a.t)}</span>
-              <span><span className="text-cyan-300">{a.actor}</span> {a.action} <span className="text-slate-500">{a.hash.slice(0, 12)}…</span></span>
-            </div>
-          ))}
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <table className="w-full text-xs">
+            <thead className="sticky top-0 bg-panel"><tr className="text-left">{['#', 'время', 'кто', 'действие', 'хеш'].map((h) => <th key={h} className="label border-b border-line px-4 py-2 !text-[10px]">{h}</th>)}</tr></thead>
+            <tbody className="num">
+              {[...snap.audit].reverse().map((a) => (
+                <tr key={a.i} className="border-b border-line/60 hover:bg-raised/50">
+                  <td className="px-4 py-1.5 text-fg-faint">{a.i}</td>
+                  <td className="px-4 py-1.5 text-fg-muted">{fmtClock(a.t)}</td>
+                  <td className={`px-4 py-1.5 ${a.actor === 'ai' ? 'text-ai' : a.actor.includes('guard') ? 'text-p1' : 'text-fg'}`}>{a.actor}</td>
+                  <td className="px-4 py-1.5 text-fg">{a.action}</td>
+                  <td className="px-4 py-1.5 text-fg-faint">{a.hash.slice(0, 10)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </div>
+        <p className="flex items-center gap-1.5 border-t border-line px-4 py-2.5 text-xs text-fg-faint"><ShieldAlert size={12} />Каждая запись содержит хеш предыдущей. Изменить прошлое незаметно нельзя.</p>
+      </Panel>
     </div>
   )
 }

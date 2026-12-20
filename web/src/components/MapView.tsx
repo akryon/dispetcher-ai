@@ -10,45 +10,50 @@ function FlyTo({ point, zoom = 15 }: { point: Point | null; zoom?: number }) {
   useEffect(() => { if (point) map.flyTo([point.lat, point.lng], zoom, { duration: 0.8 }) }, [point?.lat, point?.lng, zoom, map])
   return null
 }
+// Leaflet не знает, что контейнер поменял размер (переключение вкладок), поэтому подсказываем
+function Resize() {
+  const map = useMap()
+  useEffect(() => {
+    const el = map.getContainer()
+    const ro = new ResizeObserver(() => map.invalidateSize())
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [map])
+  return null
+}
 
-export default function MapView({ incidents, zones, call, focus, height = '100%', zoom = 11 }: {
-  incidents: Incident[]; zones: Zone[]; call?: Call | null; focus?: Point | null; height?: string; zoom?: number
+export default function MapView({ incidents, zones, call, focus, zoom = 11, className = '' }: {
+  incidents: Incident[]; zones: Zone[]; call?: Call | null; focus?: Point | null; zoom?: number; className?: string
 }) {
   return (
-    <div style={{ height }} className="overflow-hidden rounded-xl ring-1 ring-white/10">
+    <div className={`h-full w-full overflow-hidden ${className}`}>
       <MapContainer center={TASHKENT} zoom={zoom} zoomControl={false} style={{ height: '100%', width: '100%' }}>
-        <TileLayer
-          url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"
-          attribution='Tiles &copy; Esri'
-          maxZoom={16}
-        />
-        <TileLayer
-          url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
-          maxZoom={16}
-        />
+        <TileLayer url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}" attribution="Tiles &copy; Esri" maxZoom={16} />
+        <TileLayer url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}" maxZoom={16} />
         {zones.filter((z) => z.active).map((z) => (
           <Circle key={z.id} center={[z.center.lat, z.center.lng]} radius={z.radius}
-            pathOptions={{ color: '#f43f5e', fillColor: '#f43f5e', fillOpacity: 0.12, weight: 2, dashArray: '6 6' }}>
-            <Tooltip>Зона: {z.title}</Tooltip>
+            pathOptions={{ color: '#f0525a', fillColor: '#f0525a', fillOpacity: 0.08, weight: 1.5, dashArray: '4 5' }}>
+            <Tooltip>Зона ИИ-линии: {z.title}</Tooltip>
           </Circle>
         ))}
         {incidents.filter((i) => i.location).map((i) => (
-          <CircleMarker key={i.id} center={[i.location!.lat, i.location!.lng]} radius={i.priority === 1 ? 9 : 7}
-            pathOptions={{ color: '#0b1220', weight: 2, fillColor: CATEGORY[i.category]?.color ?? '#94a3b8', fillOpacity: 0.95 }}>
-            <Tooltip>{i.id} · {i.title} · {i.address}</Tooltip>
+          <CircleMarker key={i.id} center={[i.location!.lat, i.location!.lng]} radius={i.priority === 1 ? 7 : 5.5}
+            pathOptions={{ color: '#0b0c0e', weight: 2, fillColor: CATEGORY[i.category]?.color ?? '#8c95a1', fillOpacity: 1 }}>
+            <Tooltip>{i.id} · {i.title}</Tooltip>
           </CircleMarker>
         ))}
         {call?.gps && (
-          <CircleMarker center={[call.gps.lat, call.gps.lng]} radius={10} pathOptions={{ color: '#22d3ee', weight: 3, fillOpacity: 0.15 }}>
-            <Tooltip permanent direction="top" offset={[0, -8]}>GPS звонящего</Tooltip>
+          <CircleMarker center={[call.gps.lat, call.gps.lng]} radius={9} pathOptions={{ color: '#6aa8ff', weight: 2, fillColor: '#6aa8ff', fillOpacity: 0.15 }}>
+            <Tooltip permanent direction="top" offset={[0, -6]}>GPS</Tooltip>
           </CircleMarker>
         )}
         {call?.speechLoc && (
-          <CircleMarker center={[call.speechLoc.lat, call.speechLoc.lng]} radius={10} pathOptions={{ color: '#f43f5e', weight: 3, fillColor: '#f43f5e', fillOpacity: 0.5 }}>
-            <Tooltip permanent direction="bottom" offset={[0, 8]}>Из речи: {call.speechLoc.name}</Tooltip>
+          <CircleMarker center={[call.speechLoc.lat, call.speechLoc.lng]} radius={8} pathOptions={{ color: '#e9ebee', weight: 2, fillColor: '#3fd0bd', fillOpacity: 0.9 }}>
+            <Tooltip permanent direction="bottom" offset={[0, 6]}>Из речи</Tooltip>
           </CircleMarker>
         )}
         <FlyTo point={focus ?? null} />
+        <Resize />
       </MapContainer>
     </div>
   )
