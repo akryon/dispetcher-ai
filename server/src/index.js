@@ -74,7 +74,10 @@ wss.on('connection', (ws, req) => {
   const url = new URL(req.url, 'http://x');
   const role = ['operator', 'supervisor', 'phone'].includes(url.searchParams.get('role')) ? url.searchParams.get('role') : 'phone';
   // Пульт оператора только после входа; звонить (role=phone) может любой
-  if (role !== 'phone' && !validToken(url.searchParams.get('token'))) { ws.close(4401, 'auth'); return; }
+  if (role !== 'phone' && !validToken(url.searchParams.get('token'))) {
+    // Сообщение + закрытие: через прокси хостинга код закрытия иногда не доходит
+    ws.send(JSON.stringify({ type: 'auth.failed' })); ws.close(4401, 'auth'); setTimeout(() => ws.terminate(), 1000); return;
+  }
   let admitted = false;
   let myCallId = null;
   let stt = null;

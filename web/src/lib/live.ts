@@ -43,6 +43,7 @@ export function useLive(role: 'operator' | 'supervisor', token: string, onAuthFa
       }
       s.onmessage = (e) => {
         const m = JSON.parse(e.data)
+        if (m.type === 'auth.failed') { stop = true; onAuthFail(); return }
         if (m.type === 'snapshot') { setSnap(m.data); setCaps({ ai: m.ai, stt: m.stt }) }
       }
     }

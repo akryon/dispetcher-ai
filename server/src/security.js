@@ -4,7 +4,9 @@ import * as store from './store.js';
 // ---------- Вход оператора ----------
 // Пароль задаётся переменной окружения OPERATOR_PASSWORD. В пилоте здесь вход через учётные записи МВД (OneID / ЭЦП).
 const PASSWORD = process.env.OPERATOR_PASSWORD || 'dispetcher2026';
-const sessions = new Map(); // token -> { exp, ip }
+// Токен подписан HMAC и хранит срок действия: переживает перезапуск и «сон» бесплатного сервера
+const SECRET = process.env.SESSION_SECRET || crypto.createHash('sha256').update(`${PASSWORD}|${process.env.ANTHROPIC_API_KEY || ''}|dispetcher`).digest();
+const sign = (exp) => `${exp}.${crypto.createHmac('sha256', SECRET).update(String(exp)).digest('base64url')}`;
 const TTL = 12 * 60 * 60 * 1000;
 
 export function clientIp(req) {
@@ -42,17 +44,17 @@ export function login(req, password) {
     store.audit('auth', 'login.failed', { ip: maskIp(ip) });
     return { ok: false, error: 'Неверный пароль' };
   }
-  const token = crypto.randomBytes(24).toString('hex');
-  sessions.set(token, { exp: Date.now() + TTL, ip });
+  const token = sign(Date.now() + TTL);
   store.audit('auth', 'login.success', { ip: maskIp(ip) });
   return { ok: true, token };
 }
 
 export function validToken(token) {
-  const s = token && sessions.get(token);
-  if (!s) return false;
-  if (s.exp < Date.now()) { sessions.delete(token); return false; }
-  return true;
+  if (!token || typeof token !== 'string') return false;
+  const exp = Number(token.split('.')[0]);
+  if (!exp || exp < Date.now()) return false;
+  const good = sign(exp);
+  return good.length === token.length && crypto.timingSafeEqual(Buffer.from(good), Buffer.from(token));
 }
 
 export function requireOperator(req, res, next) {
