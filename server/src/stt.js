@@ -18,6 +18,8 @@ export function createSttSession({ lang = 'uz', onFinal, onPartial, onError }) {
     model_id: MODEL,
     audio_format: 'pcm_16000',
     commit_strategy: 'vad',
+    // Через сколько секунд тишины фраза считается законченной: меньше значит быстрее ответ
+    vad_silence_threshold_secs: process.env.STT_SILENCE_SECS || '0.8',
     // Язык задаётся жёстко: при автоопределении узбекская речь иногда распознаётся как русская
     language_code: lang === 'ru' ? (process.env.STT_LANG_RU || 'ru') : (process.env.STT_LANG_UZ || 'uz'),
   });
