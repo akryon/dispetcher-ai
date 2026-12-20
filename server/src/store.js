@@ -111,6 +111,9 @@ const fillers = new Map();
 export function onAiSay(fn) { aiVoiceListeners.add(fn); return () => aiVoiceListeners.delete(fn); }
 function aiSay(c, text, opts = {}) {
   if (!opts.filler) clearTimeout(fillers.get(c.id));
+  // Не повторяем ту же реплику, если она уже прозвучала только что
+  const prev = c.transcript.filter((l) => l.role === 'ai').at(-1);
+  if (prev && prev.text === text && Date.now() - prev.t < 4000) return;
   c.transcript.push({ role: 'ai', text, t: Date.now(), ...(opts.filler ? { filler: true } : {}) });
   for (const fn of aiVoiceListeners) fn(c.id, text);
   emit();
@@ -204,7 +207,9 @@ export function addLine(id, role, text) {
     if (c.status === 'ai') {
       const ru = c.lang === 'ru';
       if (/^[\s,.!?]*(allo+|alo+|алло+|ало+|алё|eshitasizmi|слышите|hello)[\s,.!?]*$/i.test(text)) {
-        aiSay(c, ru ? 'Да, слушаю вас, говорите.' : 'Ha, eshitaman, gapiring.');
+        c.hellos = (c.hellos || 0) + 1;
+        const lines = ru ? ['Да, слушаю вас, говорите.', 'Слышу вас. Что случилось?', 'Говорите, я на линии.'] : ['Ha, eshitaman, gapiring.', 'Eshityapman. Nima bo‘ldi?', 'Gapiravering, men liniyadaman.'];
+        aiSay(c, lines[(c.hellos - 1) % lines.length]);
         return;
       }
       if (/(robotmisiz|robot misan|sun’iy intellekt|сун|ты робот|вы робот|это робот|бот\b|ии\?)/i.test(text)) {
