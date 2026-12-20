@@ -32,6 +32,8 @@ function lev(a, b) {
   return dp[a.length][b.length];
 }
 
+// Приблизительное совпадение только для слов с большой буквы (так распознаватель пишет названия мест)
+// и с той же первой буквой: иначе обычные слова («yuboray») путаются с районами («Muborak»)
 function matchWord(word, list, { fuzzy = true } = {}) {
   const variants = [word, word.replace(SUFFIX, ''), word.replace(RU_ADJ, '')].filter((w) => w.length >= 3);
   let best = null;
@@ -40,9 +42,9 @@ function matchWord(word, list, { fuzzy = true } = {}) {
       if (!k || k.includes(' ')) continue;
       for (const w of variants) {
         if (w === k) return { item, dist: 0 };
-        if (!fuzzy || k.length < 4 || w.length < 4) continue;
+        if (!fuzzy || k.length < 4 || w.length < 4 || w[0] !== k[0]) continue;
         const d = lev(w, k);
-        const allowed = k.length >= 7 ? 2 : 1;
+        const allowed = k.length >= 9 ? 2 : 1;
         if (d <= allowed && (!best || d < best.dist)) best = { item, dist: d };
       }
     }
@@ -53,6 +55,8 @@ function matchWord(word, list, { fuzzy = true } = {}) {
 // Находит в тексте регион, район и махаллю, исправляя ошибки распознавания («Quvat» → «Quva tumani»)
 export function findPlace(text) {
   const words = norm(text).split(' ').filter(Boolean);
+  // Какие слова написаны с большой буквы: только им разрешено приблизительное совпадение
+  const caps = new Set(uzCyrToLat(String(text)).replace(/[‘’ʻʼ`´']/g, "'").split(/[^A-Za-z0-9'А-Яа-я-]+/).filter((w) => /^[A-ZА-Я]/.test(w)).map((w) => norm(w)));
   const used = new Set();
   let region = null, district = null, quarter = null;
   const wantCity = /shahr|shahar|город|gorod/.test(norm(text));
@@ -71,7 +75,7 @@ export function findPlace(text) {
     words.forEach((w, i) => {
       if (used.has(i) && !(region && region.item.key === w)) return;
       if (used.has(i)) return;
-      const m = matchWord(w, list);
+      const m = matchWord(w, list, { fuzzy: caps.has(w) });
       if (m && (!best || m.dist < best.dist)) best = { ...m, i };
     });
     return best;

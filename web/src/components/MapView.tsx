@@ -18,9 +18,13 @@ export default function MapView({ incidents, zones, call, focus, height = '100%'
     <div style={{ height }} className="overflow-hidden rounded-xl ring-1 ring-white/10">
       <MapContainer center={TASHKENT} zoom={zoom} zoomControl={false} style={{ height: '100%', width: '100%' }}>
         <TileLayer
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution='&copy; OpenStreetMap'
-          className="dark-tiles"
+          url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+          attribution='Tiles &copy; Esri'
+          maxZoom={16}
+        />
+        <TileLayer
+          url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
+          maxZoom={16}
         />
         {zones.filter((z) => z.active).map((z) => (
           <Circle key={z.id} center={[z.center.lat, z.center.lng]} radius={z.radius}

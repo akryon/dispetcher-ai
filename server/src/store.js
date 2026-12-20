@@ -160,14 +160,20 @@ function aiFirstLineTurn(c) {
     return emit();
   }
   // Диалог по недостающим данным: что случилось → где → переспрос адреса → передача человеку
-  const where = c.card.address_text || c.card.place?.label || c.speechLoc?.name;
+  const clean = (a) => {
+    if (!a) return '';
+    let t = String(a).replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').replace(/[,\s]+$/, '').trim();
+    if (L === 'uz') t = t.split(',').map((x) => x.trim()).filter((x) => x && !/[а-яё]/i.test(x)).join(', ');
+    return t;
+  };
+  const where = clean(c.card.address_text) || clean(c.card.place?.label);
   if (c.aiPhase === 'confirm') {
     c.confirmTries = (c.confirmTries || 0) + 1;
     if (/^[\s,.!]*(ha|xa|ҳа|ха|hа|to‘g‘ri|tog'ri|to'g'ri|togri|shunday|albatta|xuddi|да|верно|правильно|точно|так)/i.test(last.trim()) || c.confirmTries >= 3) {
       aiSay(c, P('connect'));
       return handOff(c, 'Адрес подтверждён звонящим');
     }
-    if (/^(yo‘q|yoq|yo'q|noto‘g‘ri|нет|не так|неправильно)/i.test(last.trim())) {
+    if (/(yo‘q|yoq\b|yo'q|noto‘g‘ri|aytmadim|aytganim|нет|не так|неправильно|не говорил)/i.test(last)) {
       c.aiPhase = 'collect'; c.addressRejected = true;
       return aiSay(c, P('whereAgain'));
     }

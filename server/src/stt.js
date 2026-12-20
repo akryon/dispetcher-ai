@@ -23,6 +23,15 @@ export function createSttSession({ lang = 'uz', onFinal, onPartial, onError }) {
     // Язык задаётся жёстко: при автоопределении узбекская речь иногда распознаётся как русская
     language_code: lang === 'ru' ? (process.env.STT_LANG_RU || 'ru') : (process.env.STT_LANG_UZ || 'uz'),
   });
+  // Подсказка распознавателю: слова, которые часто звучат в экстренных звонках (до 100 слов, до 1000 символов)
+  const KEYTERMS_UZ = ['avariya', 'yo‘lda', 'yong‘in', 'tez yordam', 'pichoq', 'qon', 'nafas', 'hushidan ketdi', 'gaz hidi', 'o‘g‘irlik', 'firibgar', 'karta',
+    'mashina urib ketdi', 'yiqilib tushdi', 'politsiya', 'viloyati', 'tumani', 'mahallasi', 'ko‘chasi', 'kvartal', 'uy',
+    'Toshkent', 'Farg‘ona', 'Andijon', 'Namangan', 'Samarqand', 'Buxoro', 'Navoiy', 'Qashqadaryo', 'Surxondaryo', 'Jizzax', 'Sirdaryo', 'Xorazm', 'Qoraqalpog‘iston',
+    'Chilonzor', 'Yunusobod', 'Sergeli', 'Mirzo Ulug‘bek', 'Yakkasaroy', 'Yashnobod', 'Olmazor', 'Shayxontohur', 'Uchtepa', 'Mirobod', 'Bektemir', 'Yangihayot',
+    'Quva', 'Quvasoy', 'Marg‘ilon', 'Qo‘qon', 'Rishton', 'Chorsu'];
+  const KEYTERMS_RU = ['авария', 'ДТП', 'пожар', 'скорая', 'нож', 'кровь', 'без сознания', 'запах газа', 'кража', 'мошенник', 'карта', 'район', 'область', 'улица', 'квартал', 'дом',
+    'Ташкент', 'Фергана', 'Андижан', 'Наманган', 'Самарканд', 'Бухара', 'Чиланзар', 'Юнусабад', 'Сергели', 'Мирзо-Улугбек', 'Яккасарай', 'Алмазар', 'Чорсу'];
+  if (process.env.STT_KEYTERMS !== 'off') for (const k of lang === 'ru' ? KEYTERMS_RU : KEYTERMS_UZ) params.append('keyterms', k);
   let ws;
   const queue = [];
   let closed = false;
