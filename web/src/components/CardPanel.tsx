@@ -135,7 +135,7 @@ export default function CardPanel({ call, send }: { call: Call; send: (m: Record
           info ? <p className="py-2 text-center text-[13px] text-fg-faint">{tr('Справочный звонок, выезд не нужен')}</p>
             : <Button tone="danger" size="lg" className="w-full !rounded-xl" onClick={() => send({ type: 'call.confirm', id: call.id })}><Send size={16} />{call.duplicateOf ? tr('Объединить и передать') : tr('Передать службам')}</Button>
         ) : (
-          <div className="flex h-11 items-center justify-center gap-2 rounded-xl bg-ok/10 text-sm font-medium text-ok"><Check size={16} />{call.incidentId ? <>Передано службам · <span className="num">{call.incidentId}</span></> : tr('Справка дана, звонок закрыт')}</div>
+          <div className="flex h-11 items-center justify-center gap-2 rounded-xl bg-ok/10 text-sm font-medium text-ok"><Check size={16} />{call.incidentId ? <>{tr('Передано службам')} · <span className="num">{call.incidentId}</span></> : tr('Справка дана, звонок закрыт')}</div>
         )}
       </div>
     </div>

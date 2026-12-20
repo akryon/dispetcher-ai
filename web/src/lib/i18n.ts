@@ -76,7 +76,7 @@ const UZ: Record<string, string> = {
   'Передан оператору, звонящий на удержании': 'Operatorga uzatildi, qo‘ng‘iroq qiluvchi kutmoqda',
   // Карточка
   'Карточка происшествия': 'Hodisa kartochkasi', 'Заполнится сама, как только звонящий начнёт говорить.': 'Qo‘ng‘iroq qiluvchi gapira boshlashi bilan o‘zi to‘ldiriladi.',
-  'ИИ уверен на': 'SI ishonchi', 'Приоритет': 'Prioritet', 'Угроза жизни': 'Hayotga xavf', 'Срочно': 'Shoshilinch', 'Не срочно': 'Shoshilinch emas',
+  'ИИ уверен на': 'SI ishonchi', 'Приоритет': 'Prioritet', 'Угроза жизни': 'Hayotga xavf', 'Срочно': 'Shoshilinch', 'Не срочно': 'Oddiy',
   'Адрес': 'Manzil', 'Не назван — спросите адрес': 'Aytilmadi — manzilni so‘rang', 'Сохранить адрес': 'Manzilni saqlash',
   '✓ совпадает с GPS телефона ({n} м)': '✓ telefon GPS bilan mos ({n} m)', 'Расходится с GPS на {n} км — уточните': 'GPS bilan {n} km farq — aniqlang',
   'Что известно': 'Nima ma’lum', 'Проверка вызова': 'Qo‘ng‘iroqni tekshirish', '{a} из {b}': '{b} tadan {a}', 'спросить': 'so‘rang', 'Службы': 'Xizmatlar',
