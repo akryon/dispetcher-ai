@@ -7,7 +7,8 @@ const TASHKENT: [number, number] = [41.3, 69.26]
 
 function FlyTo({ point, zoom = 15 }: { point: Point | null; zoom?: number }) {
   const map = useMap()
-  useEffect(() => { if (point) map.flyTo([point.lat, point.lng], zoom, { duration: 0.8 }) }, [point?.lat, point?.lng, zoom, map])
+  // Без анимации: если вкладка в фоне, анимация полёта может застрять на полпути
+  useEffect(() => { if (point) map.setView([point.lat, point.lng], zoom, { animate: false }) }, [point?.lat, point?.lng, zoom, map])
   return null
 }
 // Leaflet не знает, что контейнер поменял размер (переключение вкладок), поэтому подсказываем
