@@ -62,6 +62,8 @@ function Console({ token, logout }: { token: string; logout: () => void }) {
     if (busy) return
     const next = [...calls].reverse().find((c) => c.status === 'ringing' || c.status === 'ai' || c.status === 'active')
     if (next && next.id !== selected) setSelected(next.id)
+    // Без живых вызовов показываем последний обработанный, чтобы пульт не был пустым
+    else if (!next && !current && calls.length) setSelected(calls.at(-1)!.id)
   }, [calls.map((c) => c.id + c.status).join()]) // eslint-disable-line
 
   const kpi = useMemo(() => ({
@@ -99,8 +101,8 @@ function Console({ token, logout }: { token: string; logout: () => void }) {
           {([['Ждут', kpi.queue, kpi.queue ? 'text-p1' : ''], ['ИИ', kpi.ai, kpi.ai ? 'text-ai' : ''], ['Линия', kpi.active, ''], ['Событий', kpi.incidents, '']] as const).map(([k, v, cls]) => (
             <div key={k} className="flex items-baseline gap-1.5"><dt className="text-fg-faint">{k}</dt><dd className={`num text-sm font-medium ${cls || 'text-fg'}`}>{v}</dd></div>
           ))}
-          <span className="h-4 w-px bg-line-strong" />
-          <span className="num text-sm text-fg-muted">{fmtClock(now)}</span>
+          <span className="hidden h-4 w-px bg-line-strong 2xl:block" />
+          <span className="num hidden text-sm text-fg-muted 2xl:block">{fmtClock(now)}</span>
         </dl>
 
         <div className="flex items-center gap-2">
@@ -125,7 +127,7 @@ function Console({ token, logout }: { token: string; logout: () => void }) {
             )}
           </div>
 
-          <Button tone="primary" onClick={() => setQr(true)}><Smartphone size={14} />Позвонить с телефона</Button>
+          <Button tone="primary" onClick={() => setQr(true)}><Smartphone size={14} />Звонок с телефона</Button>
           <span title={online ? 'Связь с сервером есть' : 'Нет связи с сервером'} className={`ml-1 size-2 rounded-full ${online ? 'bg-ok' : 'bg-p1'}`} />
           <Button tone="ghost" size="sm" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'} title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}>{theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}</Button>
           <Button tone="ghost" size="sm" onClick={logout} aria-label="Выйти" title="Выйти"><LogOut size={14} /></Button>
